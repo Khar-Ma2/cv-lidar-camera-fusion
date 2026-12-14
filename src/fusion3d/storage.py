@@ -18,6 +18,16 @@ ARTIFACTS = {
     "evidence.json",
 }
 
+EVALUATION_ARTIFACTS = {
+    "metrics.json",
+    "metrics.md",
+    "input_masks.npz",
+    "error_by_distance.png",
+    "summary.json",
+    "summary.md",
+    *(f"{method}_{index:02d}.png" for method in ("B1", "B2", "M0", "M1") for index in range(3)),
+}
+
 
 class CheckpointStore(Protocol):
     def sync(self, run: Path) -> None:
@@ -44,9 +54,45 @@ class HuggingFaceStore:
         if not any((run / name).is_file() for name in ("best.pt", "last.pt")):
             raise ValueError("Run has no checkpoint to publish")
         remote = f"{self.prefix}/{run.parent.name}/{run.name}"
+        self._upload(run, ARTIFACTS, remote)
+        print(f"Checkpoint saved to HF: {self.repo_id}/{remote}", flush=True)
+
+    def publish_evaluation(self, run: Path) -> None:
+        run = Path(run)
+        if not (run / "metrics.json").is_file():
+            raise ValueError("Evaluation has no metrics.json")
+        remote = f"evaluations/{run.name}"
+        self._upload(run, EVALUATION_ARTIFACTS, remote)
+        print(f"Evaluation saved to HF: {self.repo_id}/{remote}", flush=True)
+
+    def restore(self, run: Path) -> None:
+        run = Path(run)
+        if run.exists():
+            raise ValueError("Restore destination already exists")
+        remote = f"{self.prefix}/{run.parent.name}/{run.name}"
+        snapshot = (
+            Path(
+                self.api.snapshot_download(
+                    repo_id=self.repo_id,
+                    repo_type="model",
+                    allow_patterns=[f"{remote}/{name}" for name in ARTIFACTS],
+                )
+            )
+            / remote
+        )
+        if not (snapshot / "best.pt").is_file() or not (snapshot / "manifest.json").is_file():
+            raise ValueError("Remote run needs best.pt and manifest.json")
+        run.parent.mkdir(parents=True, exist_ok=True)
+        run.mkdir()
+        for name in ARTIFACTS:
+            if (snapshot / name).is_file():
+                shutil.copy2(snapshot / name, run / name)
+        print(f"Restored HF run: {remote} -> {run}", flush=True)
+
+    def _upload(self, run, artifacts, remote):
         # Upload a fixed snapshot; temporary files and unrelated data cannot enter the commit.
         with tempfile.TemporaryDirectory(prefix="fusion3d-publish-") as temporary:
-            for name in sorted(ARTIFACTS):
+            for name in sorted(artifacts):
                 path = run / name
                 if path.is_file() and not path.is_symlink():
                     shutil.copy2(path, Path(temporary) / name)
@@ -55,10 +101,9 @@ class HuggingFaceStore:
                 repo_type="model",
                 folder_path=temporary,
                 path_in_repo=remote,
-                allow_patterns=sorted(ARTIFACTS),
-                commit_message=f"Save {run.parent.name}/{run.name} checkpoint",
+                allow_patterns=sorted(artifacts),
+                commit_message=f"Save {remote}",
             )
-        print(f"Checkpoint saved to HF: {self.repo_id}/{remote}", flush=True)
 
     def publish_card(self, path):
         self.api.upload_file(

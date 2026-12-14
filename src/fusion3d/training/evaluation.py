@@ -16,6 +16,7 @@ from fusion3d.models.unet import DepthUNet
 from fusion3d.training.baselines import interpolate
 from fusion3d.training.engine import make_dataset, move_batch, predict
 from fusion3d.training.metrics import DepthMetrics, DistanceMetrics
+from fusion3d.training.runtime import environment, seed_everything
 from fusion3d.viz.render import save_panel
 
 
@@ -43,6 +44,7 @@ def compare(m0_path, m1_path, split, output, manifest=None):
         config = replace(config, manifest=manifest)
     if sha256(config.manifest) != identity["manifest_sha256"]:
         raise ValueError("Manifest changed since training")
+    seed_everything(config.seed, config.threads)
     result = evaluate_methods(config, split, output, {"M0": m0, "M1": m1}, device)
     result["checkpoints"] = {"M0": sha256(m0_path), "M1": sha256(m1_path)}
     write_json(Path(output) / "metrics.json", result)
@@ -122,6 +124,8 @@ def evaluate_methods(config, split, output, models, device, limit=None):
         "manifest_sha256": sha256(config.manifest),
         "development": config.development,
         "config": config.to_dict(),
+        "environment": environment(),
+        "evaluation_device": str(device),
         "frames": frame_masks,
         "b2_fallback_frames": fallback,
         "seconds_by_method": timings,
