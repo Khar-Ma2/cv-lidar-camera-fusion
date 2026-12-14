@@ -35,6 +35,33 @@ GEOMETRY_ARTIFACTS = {
     "views.png",
     "cloud.ply",
     "projected_depth.npy",
+    "projection-conventions.json",
+    "motion-diagnostics.json",
+}
+
+SCENE_ARTIFACTS = {
+    "preview.json",
+    "comparison.png",
+    "common_support.npz",
+    "geometry_report.json",
+    *(
+        f"{variant}/{name}"
+        for variant in ("m0", "m1", "target")
+        for name in (
+            "scene.json",
+            "cloud.ply",
+            "cloud_supported.ply",
+            "views.png",
+            "views_supported.png",
+            "panel.png",
+            "depth_pred.png",
+            "depth_gt.png",
+            "error.png",
+            "overlay.png",
+        )
+    ),
+    "m0/depth_pred.npy",
+    "m1/depth_pred.npy",
 }
 
 
@@ -106,13 +133,27 @@ class HuggingFaceStore:
         self._upload(run, GEOMETRY_ARTIFACTS, remote)
         print(f"Geometry saved to HF: {self.repo_id}/{remote}", flush=True)
 
+    def publish_scenes(self, run: Path) -> None:
+        run = Path(run)
+        if not (run / "preview.json").is_file():
+            raise ValueError("Scene preview needs preview.json")
+        remote = f"previews/{run.name}"
+        self._upload(run, SCENE_ARTIFACTS, remote)
+        print(f"Scene preview saved to HF: {self.repo_id}/{remote}", flush=True)
+
     def _upload(self, run, artifacts, remote):
         # Upload a fixed snapshot; temporary files and unrelated data cannot enter the commit.
         with tempfile.TemporaryDirectory(prefix="fusion3d-publish-") as temporary:
             for name in sorted(artifacts):
                 path = run / name
-                if path.is_file() and not path.is_symlink():
-                    shutil.copy2(path, Path(temporary) / name)
+                if (
+                    path.is_file()
+                    and not path.is_symlink()
+                    and path.resolve().is_relative_to(run.resolve())
+                ):
+                    destination = Path(temporary) / name
+                    destination.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(path, destination)
             self.api.upload_folder(
                 repo_id=self.repo_id,
                 repo_type="model",

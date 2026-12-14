@@ -1,0 +1,10 @@
+manifest = "data/prepared-kitti/manifest.json"
+geometry_source = "configs/kitti-raw-check.toml"
+checkpoint_root = "checkpoints/kitti-development"
+storage = "configs/huggingface.toml"
+output_prefix = "outputs/kitti-scenes"
+frames = [
+    "2011_09_26_drive_0002_sync_image_02_0000000005",
+    "2011_09_26_drive_0002_sync_image_02_0000000011",
+    "2011_09_26_drive_0002_sync_image_02_0000000017",
+]

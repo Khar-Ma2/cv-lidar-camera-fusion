@@ -39,6 +39,7 @@ def parser():
     accept.add_argument("--manifest", required=True)
     accept.add_argument("--report", required=True)
     accept.add_argument("--review-note", required=True)
+    accept.add_argument("--output", help="Record review separately without modifying the manifest")
     template = data.add_parser("evidence-template")
     template.add_argument("--manifest", default="data/prepared/manifest.json")
     template.add_argument("--output", default="data/evidence.json")
@@ -59,12 +60,14 @@ def parser():
     target.add_argument("--split", choices=["fit", "dev", "test"], default="dev")
     target.add_argument("--frame", default="0")
     target.add_argument("--output", required=True)
+    target.add_argument("--calibration-review")
     inference = commands.add_parser("infer")
     inference.add_argument("--ckpt", required=True)
     inference.add_argument("--manifest")
     inference.add_argument("--split", choices=["fit", "dev", "test"], default="test")
     inference.add_argument("--frame", default="0")
     inference.add_argument("--output", required=True)
+    inference.add_argument("--calibration-review")
     visual = commands.add_parser("viz")
     visual.add_argument("--run", required=True)
     visual.add_argument("--interactive", action="store_true")
@@ -88,6 +91,15 @@ def parser():
     publish_geometry = commands.add_parser("publish-geometry")
     publish_geometry.add_argument("--run", required=True)
     publish_geometry.add_argument("--storage-config", default="configs/huggingface.toml")
+    preview = commands.add_parser("preview-scenes")
+    preview.add_argument("--ckpt-m0", required=True)
+    preview.add_argument("--ckpt-m1", required=True)
+    preview.add_argument("--manifest", required=True)
+    preview.add_argument("--geometry-report", required=True)
+    preview.add_argument("--output", required=True)
+    publish_scenes = commands.add_parser("publish-scenes")
+    publish_scenes.add_argument("--run", required=True)
+    publish_scenes.add_argument("--storage-config", default="configs/huggingface.toml")
     restore = commands.add_parser("restore")
     restore.add_argument("--run", required=True)
     restore.add_argument("--storage-config", default="configs/huggingface.toml")
@@ -116,9 +128,14 @@ def main(argv=None):
             if args.action == "download":
                 download(args.output, args.revision)
             elif args.action == "accept-calibration":
-                from fusion3d.geometry.checks import accept_calibration
+                from fusion3d.geometry.checks import accept_calibration, record_calibration_review
 
-                accept_calibration(args.manifest, args.report, args.review_note)
+                if args.output:
+                    record_calibration_review(
+                        args.manifest, args.report, args.review_note, args.output
+                    )
+                else:
+                    accept_calibration(args.manifest, args.report, args.review_note)
             elif args.action == "evidence-template":
                 from fusion3d.geometry.checks import evidence_template
 
@@ -170,11 +187,20 @@ def main(argv=None):
         elif args.command == "export-target":
             from fusion3d.inference import export_target
 
-            export_target(args.manifest, args.split, args.frame, args.output)
+            export_target(
+                args.manifest, args.split, args.frame, args.output, args.calibration_review
+            )
         elif args.command == "infer":
             from fusion3d.inference import infer
 
-            infer(args.ckpt, args.split, args.frame, args.output, args.manifest)
+            infer(
+                args.ckpt,
+                args.split,
+                args.frame,
+                args.output,
+                args.manifest,
+                args.calibration_review,
+            )
         elif args.command == "viz":
             from fusion3d.viz.render import view_scene
 
@@ -204,7 +230,13 @@ def main(argv=None):
             store.sync(Path(args.run))
             if args.model_card:
                 store.publish_card(args.model_card)
-        elif args.command in {"publish-eval", "restore", "publish-geometry"}:
+        elif args.command == "preview-scenes":
+            from fusion3d.scene_comparison import preview_scenes
+
+            preview_scenes(
+                args.ckpt_m0, args.ckpt_m1, args.manifest, args.geometry_report, args.output
+            )
+        elif args.command in {"publish-eval", "restore", "publish-geometry", "publish-scenes"}:
             from pathlib import Path
 
             from fusion3d.storage import load_store
@@ -214,6 +246,8 @@ def main(argv=None):
                 store.restore(Path(args.run))
             elif args.command == "publish-geometry":
                 store.publish_geometry(Path(args.run))
+            elif args.command == "publish-scenes":
+                store.publish_scenes(Path(args.run))
             else:
                 store.publish_evaluation(Path(args.run))
                 if args.model_card:

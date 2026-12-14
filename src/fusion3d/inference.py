@@ -10,11 +10,12 @@ from fusion3d.config import Config
 from fusion3d.data.dataset import DepthDataset, load_manifest
 from fusion3d.data.prepare import sha256, write_json
 from fusion3d.data.sampler import SparseSampler
+from fusion3d.geometry.checks import reviewed_record
 from fusion3d.training.evaluation import load_model
 from fusion3d.viz.render import export_scene
 
 
-def select_frame(manifest_path, split, frame):
+def select_frame(manifest_path, split, frame, calibration_review=None):
     manifest = load_manifest(manifest_path, verify_files=True)
     records = [record for record in manifest["frames"] if record["split"] == split]
     try:
@@ -27,6 +28,8 @@ def select_frame(manifest_path, split, frame):
     if index < 0 or index >= len(records):
         raise ValueError(f"Frame index outside {split}: {frame}")
     record = records[index]
+    if calibration_review is not None:
+        record = reviewed_record(manifest_path, record, calibration_review)
     if record.get("K") is None or not record.get("calibration_verified", False):
         raise ValueError("3D export requires confirmed per-frame K and calibration_verified=true")
     review = record.get("calibration_review")
@@ -46,8 +49,8 @@ def full_sample(config, split, index):
     )[index]
 
 
-def export_target(manifest, split, frame, output):
-    index, record = select_frame(manifest, split, frame)
+def export_target(manifest, split, frame, output, calibration_review=None):
+    index, record = select_frame(manifest, split, frame, calibration_review)
     config = Config(manifest=str(manifest), development=True)
     sample = full_sample(config, split, index)
     return write_scene(
@@ -60,14 +63,14 @@ def export_target(manifest, split, frame, output):
 
 
 @torch.inference_mode()
-def infer(checkpoint, split, frame, output, manifest=None):
+def infer(checkpoint, split, frame, output, manifest=None, calibration_review=None):
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model, config, identity = load_model(checkpoint, device)
     if manifest:
         config = replace(config, manifest=str(manifest))
     if sha256(config.manifest) != identity["manifest_sha256"]:
         raise ValueError("Manifest differs from the checkpoint")
-    index, record = select_frame(config.manifest, split, frame)
+    index, record = select_frame(config.manifest, split, frame, calibration_review)
     sample = full_sample(config, split, index)
     inputs = [sample[key][None].to(device) for key in ("image", "sparse", "mask_in")]
     depth = model(*inputs)[0, 0].cpu().numpy() * 80
@@ -98,6 +101,12 @@ def write_scene(output, sample, depth, record, metadata):
     )
     write_json(
         Path(output) / "scene.json",
-        metadata | {"frame": record["id"], "K": record["K"], "points": count},
+        metadata
+        | {
+            "frame": record["id"],
+            "K": record["K"],
+            "points": count,
+            "calibration_review_sha256": record.get("external_calibration_review_sha256"),
+        },
     )
     return count

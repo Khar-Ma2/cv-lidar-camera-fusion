@@ -42,12 +42,7 @@ def pixel_shift_diagnostics(projected, reference):
     return sorted(rows, key=lambda row: row["overlap"], reverse=True)
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--config", default="configs/kitti-raw-check.toml")
-    args = parser.parse_args()
-    with Path(args.config).open("rb") as stream:
-        config = tomllib.load(stream)
+def run_check(config):
     manifest_path = Path(config["manifest"])
     manifest = load_manifest(manifest_path, verify_files=True)
     record = next(item for item in manifest["frames"] if item["id"] == config["frame_id"])
@@ -124,7 +119,12 @@ def main():
     print("Raw RGB matches prepared frame:", report["raw_rgb_matches_manifest"])
     print("Geometry artifacts:", output)
     print("Human review is still required; training manifest was not changed")
+    return output / "reprojection.json"
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--config", default="configs/kitti-raw-check.toml")
+    args = parser.parse_args()
+    with Path(args.config).open("rb") as stream:
+        run_check(tomllib.load(stream))

@@ -8,9 +8,18 @@ url = "https://s3.eu-central-1.amazonaws.com/avg-kitti/raw_data/2011_09_26_calib
 [archives.members]
 camera_calibration = "2011_09_26/calib_cam_to_cam.txt"
 lidar_calibration = "2011_09_26/calib_velo_to_cam.txt"
+imu_calibration = "2011_09_26/calib_imu_to_velo.txt"
 
 [[archives]]
 url = "https://s3.eu-central-1.amazonaws.com/avg-kitti/raw_data/2011_09_26_drive_0002/2011_09_26_drive_0002_sync.zip"
 [archives.members]
 image = "2011_09_26/2011_09_26_drive_0002_sync/image_02/data/0000000005.png"
 velodyne = "2011_09_26/2011_09_26_drive_0002_sync/velodyne_points/data/0000000005.bin"
+camera_times = "2011_09_26/2011_09_26_drive_0002_sync/image_02/timestamps.txt"
+lidar_times = "2011_09_26/2011_09_26_drive_0002_sync/velodyne_points/timestamps.txt"
+lidar_start_times = "2011_09_26/2011_09_26_drive_0002_sync/velodyne_points/timestamps_start.txt"
+lidar_end_times = "2011_09_26/2011_09_26_drive_0002_sync/velodyne_points/timestamps_end.txt"
+oxts_times = "2011_09_26/2011_09_26_drive_0002_sync/oxts/timestamps.txt"
+oxts_previous = "2011_09_26/2011_09_26_drive_0002_sync/oxts/data/0000000004.txt"
+oxts_current = "2011_09_26/2011_09_26_drive_0002_sync/oxts/data/0000000005.txt"
+oxts_next = "2011_09_26/2011_09_26_drive_0002_sync/oxts/data/0000000006.txt"

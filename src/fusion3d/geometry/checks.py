@@ -80,6 +80,7 @@ def check_geometry(
         "sources": sources,
         "frame_id": frame_id,
         "frame_file_sha256": record["sha256"] if record else None,
+        "manifest_sha256": sha256(manifest_path) if manifest_path is not None else None,
         "camera": camera,
         "crop": [left, top, width, height],
         "K": calib.K.tolist(),
@@ -96,6 +97,87 @@ def check_geometry(
     }
     write_json(output / "reprojection.json", report)
     return report
+
+
+def validate_geometry_report(manifest_path, report_path):
+    """Validate evidence for a preview; this does not record a human calibration review."""
+    manifest_path, report_path = Path(manifest_path).resolve(), Path(report_path).resolve()
+    report = json.loads(report_path.read_text())
+    if report.get("version") != 1 or not report.get("raw_rgb_matches_manifest"):
+        raise ValueError("Report must verify raw RGB against a prepared frame")
+    if report.get("manifest_sha256") not in (None, sha256(manifest_path)):
+        raise ValueError("Geometry report refers to a different manifest")
+    manifest = load_manifest(manifest_path, verify_files=True)
+    matches = [item for item in manifest["frames"] if item["id"] == report["frame_id"]]
+    if len(matches) != 1 or matches[0]["sha256"] != report["frame_file_sha256"]:
+        raise ValueError("Geometry report does not refer to the current frame")
+    record = matches[0]
+    if (
+        record.get("K") is None
+        or record.get("camera") != report["camera"]
+        or not np.allclose(record["K"], report["K"], atol=1e-8, rtol=0)
+    ):
+        raise ValueError("Reported camera or K differs from the prepared frame")
+    for artifact in report["artifacts"]:
+        path = (report_path.parent / artifact["file"]).resolve()
+        if not path.is_relative_to(report_path.parent) or sha256(path) != artifact["sha256"]:
+            raise ValueError("Geometry artifact changed after checking")
+    for source in report["sources"].values():
+        if sha256(source["path"]) != source["sha256"]:
+            raise ValueError("Geometry source changed after checking")
+    with np.load(manifest_path.parent / record["file"], allow_pickle=False) as sample:
+        if list(sample["target"].shape) != report["image_shape"]:
+            raise ValueError("Geometry report and prepared image dimensions differ")
+    return record, report
+
+
+def record_calibration_review(manifest_path, report_path, review_note, output):
+    """Record the review beside its evidence, preserving the checkpoint's manifest identity."""
+    if not review_note.strip():
+        raise ValueError("A review note is required")
+    output, report_path = Path(output).resolve(), Path(report_path).resolve()
+    if output.exists() or output.parent != report_path.parent:
+        raise ValueError("Use a new review file beside the geometry report")
+    record, _ = validate_geometry_report(manifest_path, report_path)
+    write_json(
+        output,
+        {
+            "version": 1,
+            "status": "human_review_recorded",
+            "note": review_note,
+            "manifest_sha256": sha256(manifest_path),
+            "frame_id": record["id"],
+            "frame_file_sha256": record["sha256"],
+            "report": report_path.name,
+            "report_sha256": sha256(report_path),
+        },
+    )
+
+
+def reviewed_record(manifest_path, record, review_path):
+    review_path = Path(review_path).resolve()
+    review = json.loads(review_path.read_text())
+    if (
+        review.get("version") != 1
+        or review.get("status") != "human_review_recorded"
+        or not isinstance(review.get("note"), str)
+        or not review["note"].strip()
+    ):
+        raise ValueError("Calibration review must contain an explicit review note")
+    if (
+        review["manifest_sha256"] != sha256(manifest_path)
+        or review["frame_id"] != record["id"]
+        or review["frame_file_sha256"] != record["sha256"]
+    ):
+        raise ValueError("Calibration review does not refer to this frame and manifest")
+    report_path = (review_path.parent / review["report"]).resolve()
+    if report_path.parent != review_path.parent or sha256(report_path) != review["report_sha256"]:
+        raise ValueError("Calibration report changed after review")
+    validate_geometry_report(manifest_path, report_path)
+    return record | {
+        "calibration_verified": True,
+        "external_calibration_review_sha256": sha256(review_path),
+    }
 
 
 def accept_calibration(manifest_path, report_path, review_note):
