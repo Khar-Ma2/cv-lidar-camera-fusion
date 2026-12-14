@@ -85,6 +85,9 @@ def parser():
     publish_evaluation.add_argument("--run", required=True)
     publish_evaluation.add_argument("--storage-config", default="configs/huggingface.toml")
     publish_evaluation.add_argument("--model-card")
+    publish_geometry = commands.add_parser("publish-geometry")
+    publish_geometry.add_argument("--run", required=True)
+    publish_geometry.add_argument("--storage-config", default="configs/huggingface.toml")
     restore = commands.add_parser("restore")
     restore.add_argument("--run", required=True)
     restore.add_argument("--storage-config", default="configs/huggingface.toml")
@@ -201,7 +204,7 @@ def main(argv=None):
             store.sync(Path(args.run))
             if args.model_card:
                 store.publish_card(args.model_card)
-        elif args.command in {"publish-eval", "restore"}:
+        elif args.command in {"publish-eval", "restore", "publish-geometry"}:
             from pathlib import Path
 
             from fusion3d.storage import load_store
@@ -209,6 +212,8 @@ def main(argv=None):
             store = load_store(args.storage_config)
             if args.command == "restore":
                 store.restore(Path(args.run))
+            elif args.command == "publish-geometry":
+                store.publish_geometry(Path(args.run))
             else:
                 store.publish_evaluation(Path(args.run))
                 if args.model_card:

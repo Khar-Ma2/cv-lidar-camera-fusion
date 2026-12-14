@@ -28,6 +28,15 @@ EVALUATION_ARTIFACTS = {
     *(f"{method}_{index:02d}.png" for method in ("B1", "B2", "M0", "M1") for index in range(3)),
 }
 
+GEOMETRY_ARTIFACTS = {
+    "reprojection.json",
+    "comparison.json",
+    "overlay.png",
+    "views.png",
+    "cloud.ply",
+    "projected_depth.npy",
+}
+
 
 class CheckpointStore(Protocol):
     def sync(self, run: Path) -> None:
@@ -88,6 +97,14 @@ class HuggingFaceStore:
             if (snapshot / name).is_file():
                 shutil.copy2(snapshot / name, run / name)
         print(f"Restored HF run: {remote} -> {run}", flush=True)
+
+    def publish_geometry(self, run: Path) -> None:
+        run = Path(run)
+        if not (run / "reprojection.json").is_file() or not (run / "comparison.json").is_file():
+            raise ValueError("Geometry needs reprojection and comparison reports")
+        remote = f"geometry/{run.name}"
+        self._upload(run, GEOMETRY_ARTIFACTS, remote)
+        print(f"Geometry saved to HF: {self.repo_id}/{remote}", flush=True)
 
     def _upload(self, run, artifacts, remote):
         # Upload a fixed snapshot; temporary files and unrelated data cannot enter the commit.
