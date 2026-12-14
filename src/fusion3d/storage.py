@@ -41,6 +41,7 @@ GEOMETRY_ARTIFACTS = {
 
 SCENE_ARTIFACTS = {
     "preview.json",
+    "presentation.json",
     "comparison.png",
     "common_support.npz",
     "geometry_report.json",

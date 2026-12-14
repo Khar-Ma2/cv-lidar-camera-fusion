@@ -56,4 +56,7 @@ select = ["E", "F", "I", "UP", "B"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-markers = ["gpu: CUDA-only training integration tests; never run on the laptop"]
+markers = [
+    "gpu: Remote CUDA-only checks involving gradients or optimizer steps; never run on the laptop",
+    "author_math: Verification of the author-owned manual layers; requires a remote CUDA runtime",
+]

@@ -112,7 +112,7 @@ def save_comparison(path, clouds, colors):
     colors = colors[::stride].astype(float) / 255
     all_points = np.concatenate(list(clouds.values()))
     lower, upper = np.min(all_points, axis=0), np.max(all_points, axis=0)
-    fig, axes = plt.subplots(2, 3, figsize=(15, 8), layout="constrained")
+    fig, axes = plt.subplots(2, 3, figsize=(15, 8), height_ratios=[2, 1], layout="constrained")
     for column, name in enumerate(("target", "m1", "m0")):
         x, y, z = clouds[name][::stride].T
         axes[0, column].scatter(x, z, c=colors, s=0.5, rasterized=True)
@@ -125,10 +125,28 @@ def save_comparison(path, clouds, colors):
         )
         axes[1, column].scatter(z, y, c=colors, s=0.5, rasterized=True)
         axes[1, column].set(
-            xlim=(0, 80), ylim=(upper[1], lower[1]), xlabel="Z forward (m)", ylabel="Y down (m)"
+            xlim=(0, 80),
+            ylim=(upper[1], lower[1]),
+            xlabel="Z forward (m)",
+            ylabel="Y down (m)",
+            title="Side view (independent axis scales)",
         )
-        for row in range(2):
-            axes[row, column].set_aspect("equal", adjustable="box")
+        axes[0, column].set_aspect("equal", adjustable="box")
     fig.suptitle("Review preview: identical target-supported pixels; SC-K pending")
     fig.savefig(path, dpi=120)
     plt.close(fig)
+    write_json(
+        Path(path).parent / "presentation.json",
+        {
+            "renderer_sha256": sha256(__file__),
+            "image_sha256": sha256(path),
+            "source_cloud_sha256": {
+                name: sha256(Path(path).parent / name / "cloud_supported.ply") for name in clouds
+            },
+            "shared_coordinate_lower": lower.tolist(),
+            "shared_coordinate_upper": upper.tolist(),
+            "top_view_aspect": "equal",
+            "side_view_aspect": "independent axis scales",
+            "status": "review_preview_not_metric_3d_acceptance",
+        },
+    )
