@@ -1,0 +1,11 @@
+manifest = "data/prepared-kitti/manifest.json"
+output = "checkpoints/kitti-development"
+seed = 0
+epochs = 30
+batch_size = 4
+crop = [176, 608]
+workers = 2
+threads = 4
+max_hours = 4.0
+# SC-K has not yet been verified; these are preliminary local experiments.
+development = true

@@ -1,0 +1,22 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+dist/
+*.egg-info/
+.ipynb_checkpoints/
+
+# дані, ваги й результати не комітяться (датасет KITTI має некомерційну ліцензію)
+data/
+checkpoints/
+runs/
+outputs/
+*.ply
+*.pt
+*.parquet
+
+# локальні облікові дані
+.env
+.env.*
+!.env.example

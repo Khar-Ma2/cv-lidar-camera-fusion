@@ -1,0 +1,59 @@
+[project]
+name = "fusion3d"
+version = "0.1.0"
+description = "Злиття LiDAR і камери: доповнення глибини малою CNN та 3D-сцена (хмара точок)"
+readme = "README.md"
+authors = [
+    { name = "Khar-Ma2", email = "169257792+Khar-Ma2@users.noreply.github.com" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "torch>=2.8",  # лише CPU-збірка, див. [tool.uv.sources] (на диску мало місця, драйвера NVIDIA немає)
+    "numpy>=2",
+    "scipy>=1.14",
+    "opencv-python-headless>=4.10,<5",
+    "pyarrow>=17",
+    "huggingface-hub>=0.26",
+    "matplotlib>=3.9",
+    "tqdm>=4.66",
+    "pillow>=11",
+    "sympy>=1.14",
+]
+
+[project.scripts]
+fusion3d = "fusion3d.cli:main"
+
+[project.optional-dependencies]
+viewer = ["open3d>=0.19"]  # інтерактивний перегляд хмари точок; не потрібен для навчання й тестів
+
+[dependency-groups]
+dev = [
+    "pytest",
+    "ruff",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.0,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv]
+environments = ["sys_platform == 'linux'"]
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["gpu: CUDA-only training integration tests; never run on the laptop"]

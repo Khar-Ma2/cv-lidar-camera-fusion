@@ -1,0 +1,47 @@
+[tools]
+python = "3.13"
+uv = "latest"
+
+[tasks.sync]
+description = "Встановити залежності (torch лише CPU)"
+run = "uv sync"
+
+[tasks.sync-viewer]
+description = "Те саме + Open3D для інтерактивного перегляду хмари точок"
+run = "uv sync --extra viewer"
+
+[tasks.test]
+description = "Тести (синтетичні дані, без датасету і дисплея)"
+depends = ["sync"]
+run = "uv run pytest -q -m 'not gpu'"
+
+[tasks.lint]
+description = "Перевірка стилю (ruff)"
+depends = ["sync"]
+run = ["uv run ruff check .", "uv run ruff format --check ."]
+
+[tasks.fmt]
+description = "Автоформатування (ruff)"
+depends = ["sync"]
+run = ["uv run ruff check --fix .", "uv run ruff format ."]
+
+[tasks.check]
+description = "lint + test"
+depends = ["lint", "test"]
+
+[tasks.math]
+description = "Символьні перевірки та розрахунок архітектури без навчання"
+run = "uv run python scripts/check_math.py --output docs/math_checks.json"
+
+[tasks.data]
+description = "Перевірити підготовлені дані"
+run = "uv run fusion3d data inspect"
+
+
+[tasks.preflight]
+description = "Перевірка даних і прямого проходження без навчання"
+run = "uv run fusion3d preflight --config configs/development.toml --data-only --check-model"
+
+[tasks.bundle]
+description = "Переносний комплект коду й prepared-даних для VPS"
+run = "uv run fusion3d bundle --config configs/development.toml --output outputs/fusion3d-vps.tar.gz"

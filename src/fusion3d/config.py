@@ -1,0 +1,76 @@
+"""Strict run configuration loaded from TOML."""
+
+import hashlib
+import json
+import math
+import tomllib
+from dataclasses import asdict, dataclass
+from pathlib import Path
+
+
+@dataclass(frozen=True)
+class Config:
+    manifest: str = "data/prepared/manifest.json"
+    output: str = "checkpoints"
+    seed: int = 0
+    epochs: int = 30
+    batch_size: int = 4
+    crop: tuple[int, int] = (176, 608)
+    learning_rate: float = 1e-3
+    min_learning_rate: float = 1e-5
+    workers: int = 2
+    threads: int = 4
+    sampler_mode: str = "scanline"
+    sampler_rows: int = 96
+    sampler_probability: float = 1.0
+    max_hours: float = 4.0
+    development: bool = False
+    evidence: str = ""
+
+    def __post_init__(self):
+        integers = {
+            "seed": self.seed,
+            "epochs": self.epochs,
+            "batch_size": self.batch_size,
+            "workers": self.workers,
+            "threads": self.threads,
+            "sampler_rows": self.sampler_rows,
+        }
+        if any(type(value) is not int for value in integers.values()) or self.seed < 0:
+            raise ValueError("Seeds and counts must be integers; seed must be non-negative")
+        if type(self.development) is not bool:
+            raise ValueError("development must be a boolean")
+        if not all(
+            isinstance(value, (int, float)) and math.isfinite(value)
+            for value in (
+                self.learning_rate,
+                self.min_learning_rate,
+                self.max_hours,
+                self.sampler_probability,
+            )
+        ):
+            raise ValueError("Rates and time limits must be finite numbers")
+        if self.sampler_mode not in {"scanline", "random"} or self.sampler_rows < 1:
+            raise ValueError("Invalid sampler mode or row count")
+        if not 0 < self.sampler_probability <= 1:
+            raise ValueError("Sampler probability must be in (0,1]")
+        if self.epochs < 1 or self.batch_size < 1 or self.workers < 0 or self.threads < 1:
+            raise ValueError("Invalid epoch, batch, worker or thread count")
+        if len(self.crop) != 2 or any(type(x) is not int or x <= 0 or x % 8 for x in self.crop):
+            raise ValueError("Crop dimensions must be positive multiples of 8")
+        if not 0 < self.min_learning_rate <= self.learning_rate or self.max_hours <= 0:
+            raise ValueError("Invalid learning rate or time limit")
+
+    def to_dict(self):
+        return asdict(self)
+
+    def fingerprint(self):
+        return hashlib.sha256(json.dumps(self.to_dict(), sort_keys=True).encode()).hexdigest()
+
+
+def load_config(path):
+    with Path(path).open("rb") as stream:
+        values = tomllib.load(stream)
+    if "crop" in values:
+        values["crop"] = tuple(values["crop"])
+    return Config(**values)

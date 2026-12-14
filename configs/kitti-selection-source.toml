@@ -1,0 +1,18 @@
+cache = "data/kitti-selection-cache"
+output = "data/prepared-kitti"
+
+[source]
+kind = "https"
+url = "https://s3.eu-central-1.amazonaws.com/avg-kitti/data_depth_selection.zip"
+
+[splits]
+fit = [
+    "2011_09_26_drive_0002_sync", "2011_09_26_drive_0005_sync",
+    "2011_09_26_drive_0013_sync", "2011_09_26_drive_0020_sync",
+    "2011_09_26_drive_0023_sync", "2011_09_26_drive_0079_sync",
+    "2011_09_26_drive_0095_sync", "2011_09_26_drive_0113_sync",
+    "2011_09_28_drive_0037_sync", "2011_09_29_drive_0026_sync",
+    "2011_09_30_drive_0016_sync",
+]
+dev = ["2011_09_26_drive_0036_sync"]
+test = ["2011_10_03_drive_0047_sync"]
