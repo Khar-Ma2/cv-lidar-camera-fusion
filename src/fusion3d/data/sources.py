@@ -1,0 +1,60 @@
+"""Archive acquisition used by data preparation, independently of training."""
+
+import json
+import shutil
+import urllib.request
+from pathlib import Path
+from typing import Protocol
+
+from fusion3d.data.prepare import sha256, write_json
+
+
+class ArchiveSource(Protocol):
+    def materialize(self, cache: Path) -> Path:
+        """Return a local archive, downloading it when necessary."""
+        ...
+
+
+class LocalArchive:
+    def __init__(self, path):
+        self.path = Path(path)
+
+    def materialize(self, cache: Path) -> Path:
+        if not self.path.is_file():
+            raise ValueError(f"Archive does not exist: {self.path}")
+        return self.path
+
+
+class HttpArchive:
+    def __init__(self, url):
+        if not url.startswith("https://"):
+            raise ValueError("Dataset downloads require HTTPS")
+        self.url = url
+
+    def materialize(self, cache: Path) -> Path:
+        cache.mkdir(parents=True, exist_ok=True)
+        archive, receipt = cache / "archive.zip", cache / "download.json"
+        if archive.exists() and receipt.exists():
+            saved = json.loads(receipt.read_text())
+            if saved["url"] == self.url and saved["sha256"] == sha256(archive):
+                return archive
+            raise ValueError("Cached archive differs; use a new cache directory")
+        if archive.exists():
+            raise ValueError("Cached archive has no download receipt")
+        temporary = cache / "archive.zip.part"
+        try:
+            with urllib.request.urlopen(self.url, timeout=60) as response:
+                size = int(response.headers["Content-Length"])
+                if shutil.disk_usage(cache).free < size:
+                    raise ValueError("Insufficient disk space for dataset archive")
+                etag = response.headers.get("ETag")
+                with temporary.open("wb") as output:
+                    shutil.copyfileobj(response, output, length=1024 * 1024)
+            if temporary.stat().st_size != size:
+                raise ValueError("Dataset download was truncated")
+            checksum = sha256(temporary)
+            temporary.replace(archive)
+            write_json(receipt, {"url": self.url, "bytes": size, "etag": etag, "sha256": checksum})
+        finally:
+            temporary.unlink(missing_ok=True)
+        return archive

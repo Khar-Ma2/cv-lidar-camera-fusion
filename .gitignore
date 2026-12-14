@@ -8,10 +8,10 @@ dist/
 .ipynb_checkpoints/
 
 # дані, ваги й результати не комітяться (датасет KITTI має некомерційну ліцензію)
-data/
-checkpoints/
-runs/
-outputs/
+/data/
+/checkpoints/
+/runs/
+/outputs/
 *.ply
 *.pt
 *.parquet
