@@ -14,6 +14,34 @@ from fusion3d.geometry.checks import check_geometry
 from fusion3d.geometry.kitti import read_calibration
 
 
+def pixel_shift_diagnostics(projected, reference):
+    rows = []
+    for dy in range(-2, 3):
+        for dx in range(-2, 3):
+            shifted = np.roll(projected, (dy, dx), axis=(0, 1))
+            if dy > 0:
+                shifted[:dy] = 0
+            elif dy < 0:
+                shifted[dy:] = 0
+            if dx > 0:
+                shifted[:, :dx] = 0
+            elif dx < 0:
+                shifted[:, dx:] = 0
+            overlap = (shifted > 0) & (reference > 0)
+            differences = np.abs(shifted[overlap].astype(np.float64) - reference[overlap])
+            rows.append(
+                {
+                    "dx": dx,
+                    "dy": dy,
+                    "overlap": int(np.count_nonzero(overlap)),
+                    "median_absolute_difference_m": float(np.median(differences))
+                    if differences.size
+                    else None,
+                }
+            )
+    return sorted(rows, key=lambda row: row["overlap"], reverse=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", default="configs/kitti-raw-check.toml")
@@ -88,6 +116,8 @@ def main():
         if differences.size
         else None,
         "status": "needs_human_review",
+        "projection_matches_official_png_exactly": bool(np.array_equal(projected, official_sparse)),
+        "pixel_shift_diagnostics": pixel_shift_diagnostics(projected, official_sparse),
         "sources": receipts,
     }
     write_json(output / "comparison.json", comparison)
