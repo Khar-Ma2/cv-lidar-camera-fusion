@@ -11,7 +11,7 @@ import torch
 from fusion3d.data.prepare import sha256, write_json
 
 
-def summarize(output, runs):
+def summarize(output, runs, card_template="docs/HF_MODEL_CARD.md"):
     output, runs = Path(output), Path(runs)
     result = json.loads((output / "metrics.json").read_text())
     if result["split"] != "test":
@@ -96,6 +96,24 @@ def summarize(output, runs):
         )
     lines += ["", *[f"- {item}." for item in summary["assumptions"]], ""]
     (output / "summary.md").write_text("\n".join(lines))
+    mae_winner = min(methods, key=lambda name: methods[name]["held"]["mae_m"])
+    rmse_winner = min(methods, key=lambda name: methods[name]["held"]["rmse_m"])
+    interpretation = (
+        "У цьому прогоні додавання RGB не покращило MAE на відкладених пікселях."
+        if m0 >= m1
+        else "У цьому прогоні додавання RGB зменшило MAE на відкладених пікселях."
+    )
+    interpretation += (
+        f" Найменший MAE має {mae_winner}, найменший RMSE — {rmse_winner}."
+        " Це результат одного фіксованого експерименту; загальна перевага методу не доведена."
+    )
+    (output / "model-card.md").write_text(
+        Path(card_template).read_text()
+        + "\n## Результат фіксованого test\n\n"
+        + interpretation
+        + "\n\n"
+        + "\n".join(lines)
+    )
     print("\n".join(lines))
 
 
@@ -103,5 +121,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", default="outputs/kitti-test")
     parser.add_argument("--runs", default="checkpoints/kitti-development")
+    parser.add_argument("--model-card-template", default="docs/HF_MODEL_CARD.md")
     args = parser.parse_args()
-    summarize(args.output, args.runs)
+    summarize(args.output, args.runs, args.model_card_template)

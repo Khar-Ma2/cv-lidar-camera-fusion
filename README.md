@@ -18,6 +18,7 @@
 - [Підготовка та запуск на GPU-VPS](docs/GPU_VPS.md)
 - [Навчання в Google Colab через GitHub](docs/COLAB.md)
 - [Ваги й метрики на Hugging Face](https://huggingface.co/kharma1/cv-lidar-camera-fusion)
+- [Порівняння B1/B2/M0/M1 на test](https://huggingface.co/kharma1/cv-lidar-camera-fusion/blob/main/evaluations/kitti-test/summary.md)
 - [Математичний звіт](docs/MATH_REPORT.md)
 
 ## Локальні перевірки без навчання
