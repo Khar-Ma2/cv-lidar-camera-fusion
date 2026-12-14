@@ -76,6 +76,11 @@ def parser():
     training.add_argument("--config", default="configs/default.toml")
     training.add_argument("--variant", choices=["m0", "m1"], required=True)
     training.add_argument("--resume")
+    training.add_argument("--storage-config")
+    publish = commands.add_parser("publish")
+    publish.add_argument("--run", required=True)
+    publish.add_argument("--storage-config", default="configs/huggingface.toml")
+    publish.add_argument("--model-card")
     baselines = commands.add_parser("eval-baselines")
     baselines.add_argument("--config", default="configs/development.toml")
     baselines.add_argument("--split", choices=["dev", "test"], default="dev")
@@ -175,9 +180,20 @@ def main(argv=None):
                 result["forward_checks"] = check_model_inputs(load_config(args.config))
             print(json.dumps(result, indent=2))
         elif args.command == "train":
+            from fusion3d.storage import load_store
             from fusion3d.training.engine import train
 
-            train(load_config(args.config), args.variant, args.resume)
+            store = load_store(args.storage_config) if args.storage_config else None
+            train(load_config(args.config), args.variant, args.resume, store)
+        elif args.command == "publish":
+            from pathlib import Path
+
+            from fusion3d.storage import load_store
+
+            store = load_store(args.storage_config)
+            store.sync(Path(args.run))
+            if args.model_card:
+                store.publish_card(args.model_card)
         elif args.command == "eval-baselines":
             from fusion3d.training.evaluation import compare_baselines
 

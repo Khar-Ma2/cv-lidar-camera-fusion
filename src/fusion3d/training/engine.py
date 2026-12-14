@@ -13,6 +13,7 @@ from fusion3d.data.dataset import DepthDataset
 from fusion3d.data.prepare import sha256, write_json
 from fusion3d.data.sampler import SparseSampler
 from fusion3d.models.unet import DepthUNet
+from fusion3d.storage import CheckpointStore
 from fusion3d.training.metrics import DepthMetrics, masked_l1
 from fusion3d.training.runtime import (
     StopFlag,
@@ -61,12 +62,12 @@ def evaluate(model, loader, device):
     return {"held": held.result(), "all": all_valid.result()}
 
 
-def train(config, variant, resume=None):
+def train(config, variant, resume=None, checkpoint_store: CheckpointStore | None = None):
     with StopFlag() as stop:
-        return _train(config, variant, resume, stop)
+        return _train(config, variant, resume, stop, checkpoint_store)
 
 
-def _train(config, variant, resume, stop):
+def _train(config, variant, resume, stop, checkpoint_store=None):
     preflight(config)
     device = torch.device("cuda")
     seed_everything(config.seed, config.threads)
@@ -169,6 +170,8 @@ def _train(config, variant, resume, stop):
                 continue
             if exhausted() or stop.requested:
                 save_checkpoint(run / "last.pt", checkpoint_payload())
+                if checkpoint_store is not None:
+                    checkpoint_store.sync(run)
                 print("Stop requested or time limit reached; last.pt saved", flush=True)
                 return
             batch = move_batch(batch, device)
@@ -197,6 +200,8 @@ def _train(config, variant, resume, stop):
                 )
         if stop.requested or exhausted():
             save_checkpoint(run / "last.pt", checkpoint_payload())
+            if checkpoint_store is not None:
+                checkpoint_store.sync(run)
             print("Stop requested or time limit reached; last.pt saved", flush=True)
             return
         validation = evaluate(model, dev, device)
@@ -227,4 +232,6 @@ def _train(config, variant, resume, stop):
             writer.writerow(row)
         save_checkpoint(run / "last.pt", payload)
         save_training_plot(log, run / "learning_curves.png")
+        if checkpoint_store is not None:
+            checkpoint_store.sync(run)
         print(f"{variant} epoch {epoch}/{config.epochs}: dev MAE {score:.4f} m", flush=True)
