@@ -84,6 +84,7 @@ def parser():
     publish_evaluation = commands.add_parser("publish-eval")
     publish_evaluation.add_argument("--run", required=True)
     publish_evaluation.add_argument("--storage-config", default="configs/huggingface.toml")
+    publish_evaluation.add_argument("--model-card")
     restore = commands.add_parser("restore")
     restore.add_argument("--run", required=True)
     restore.add_argument("--storage-config", default="configs/huggingface.toml")
@@ -210,6 +211,8 @@ def main(argv=None):
                 store.restore(Path(args.run))
             else:
                 store.publish_evaluation(Path(args.run))
+                if args.model_card:
+                    store.publish_card(args.model_card)
         elif args.command == "eval-baselines":
             from fusion3d.training.evaluation import compare_baselines
 

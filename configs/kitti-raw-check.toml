@@ -1,0 +1,16 @@
+manifest = "data/prepared-kitti/manifest.json"
+frame_id = "2011_09_26_drive_0002_sync_image_02_0000000005"
+cache = "data/kitti-raw-check"
+output = "outputs/kitti-geometry"
+
+[[archives]]
+url = "https://s3.eu-central-1.amazonaws.com/avg-kitti/raw_data/2011_09_26_calib.zip"
+[archives.members]
+camera_calibration = "2011_09_26/calib_cam_to_cam.txt"
+lidar_calibration = "2011_09_26/calib_velo_to_cam.txt"
+
+[[archives]]
+url = "https://s3.eu-central-1.amazonaws.com/avg-kitti/raw_data/2011_09_26_drive_0002/2011_09_26_drive_0002_sync.zip"
+[archives.members]
+image = "2011_09_26/2011_09_26_drive_0002_sync/image_02/data/0000000005.png"
+velodyne = "2011_09_26/2011_09_26_drive_0002_sync/velodyne_points/data/0000000005.bin"
