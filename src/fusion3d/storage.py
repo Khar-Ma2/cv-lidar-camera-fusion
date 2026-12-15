@@ -142,6 +142,14 @@ class HuggingFaceStore:
         self._upload(run, SCENE_ARTIFACTS, remote)
         print(f"Scene preview saved to HF: {self.repo_id}/{remote}", flush=True)
 
+    def publish_diagnostics(self, run: Path) -> None:
+        run = Path(run)
+        if not (run / "diagnostics.json").is_file():
+            raise ValueError("Diagnostics report is missing")
+        remote = f"diagnostics/{run.name}"
+        self._upload(run, {"diagnostics.json", "diagnostics.md"}, remote)
+        print(f"Diagnostics saved to HF: {self.repo_id}/{remote}", flush=True)
+
     def _upload(self, run, artifacts, remote):
         # Upload a fixed snapshot; temporary files and unrelated data cannot enter the commit.
         with tempfile.TemporaryDirectory(prefix="fusion3d-publish-") as temporary:
