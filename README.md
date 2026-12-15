@@ -90,3 +90,19 @@ python scripts/train_multiscale.py --config configs/kitti-multiscale.toml
 Кількість параметрів різниться й записується в плані; точна рівність ємності не заявляється.
 Перевага M0 над обома контролями перевіряється після завершення всіх прогонів.
 Test у цьому циклі не оцінюється, а висновок на одному dev-розбитті залишається попереднім.
+
+Діагностика завершеного прогону:
+
+```bash
+uv run python scripts/analyze_multiscale.py
+# На середовищі з підготовленим KITTI та відновленими чекпоінтами:
+python scripts/diagnose_rgb.py --config configs/kitti-multiscale.toml --output outputs/kitti-multiscale-diagnostics --publish
+python scripts/diagnose_context.py
+```
+
+[Підміни RGB](https://huggingface.co/kharma1/cv-lidar-camera-fusion/tree/main/diagnostics/kitti-multiscale-diagnostics)
+показали залежність прогнозу M0 від зображення, але M1 має нижчий dev MAE.
+[Аналіз навчання та ємності](https://huggingface.co/kharma1/cv-lidar-camera-fusion/tree/main/diagnostics/kitti-multiscale-analysis)
+фіксує важливе обмеження: LiDAR-енкодер M0 вужчий за енкодер M1, тому вплив
+RGB не відокремлено від зміни ємності. Для наступного порівняння потрібна
+незмінна depth-основа та однакова конфігурація корекції з RGB і без нього.
