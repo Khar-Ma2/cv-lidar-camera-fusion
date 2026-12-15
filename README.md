@@ -22,7 +22,7 @@
 - [Порівняння B1/B2/M0/M1 на test](https://huggingface.co/kharma1/cv-lidar-camera-fusion/blob/main/evaluations/kitti-test/summary.md)
 - [Математичний звіт](docs/MATH_REPORT.md)
 - [Геометрія та 3D-перегляд](docs/GEOMETRY_REVIEW.md)
-- [Інтерфейс і перевірки авторських шарів](docs/AUTHOR_CHECKS.md)
+- [Математичні перевірки та приклади](docs/AUTHOR_CHECKS.md)
 - [Перелік фінального приймання](docs/ACCEPTANCE.md)
 
 ## Локальні перевірки без навчання
@@ -40,7 +40,7 @@ mise run math
 Математичні розрахунки й символьні перевірки зберігаються у відтворюваному коді.
 `scripts/check_math.py` перевіряє кількість параметрів, MAC, похідну Softplus і pinhole-перетворення
 через SymPy; результат — [docs/math_checks.json](docs/math_checks.json).
-Це перевірки, які доповнюють самостійний авторський звіт.
+Ці перевірки доповнюють математичний опис у звіті; ручне дублювання операцій не вимагається.
 
 ## Дані
 
