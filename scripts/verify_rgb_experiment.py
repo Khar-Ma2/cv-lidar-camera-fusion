@@ -102,6 +102,22 @@ def verify(storage_config, experiment, output):
         "manifest_sha256": plan["manifest_sha256"],
         "variants": variants,
         "lowest_dev_mae": expected_winner,
+        "improvement_vs_original_percent": {
+            name: float(
+                np.multiply(
+                    np.divide(
+                        result["scores_mae_m"][f"original_{name}"]
+                        - result["scores_mae_m"][f"continued_{name}"],
+                        result["scores_mae_m"][f"original_{name}"],
+                    ),
+                    100,
+                )
+            )
+            for name in ("M0", "M1")
+        },
+        "total_training_minutes": float(
+            np.sum([item["elapsed_minutes"] for item in variants.values()])
+        ),
         "camera_mae_reduction_percent": float(
             np.multiply(
                 np.divide(
