@@ -93,6 +93,24 @@ def analyze(repo, revision, output):
             strict=True,
         )
     ]
+    result["comparison_to_interpolation"] = {
+        name: {
+            f"M0_{metric}_change_percent": float(
+                np.multiply(
+                    np.subtract(
+                        np.divide(
+                            evaluation["metrics"]["M0"]["held"][metric],
+                            evaluation["metrics"][name]["held"][metric],
+                        ),
+                        1,
+                    ),
+                    100,
+                )
+            )
+            for metric in ("mae_m", "rmse_m")
+        }
+        for name in ("B1", "B2")
+    }
     result["assumptions"] = [
         "Fit and dev errors use different masks, crops and augmentation; "
         "their gap is not a pure generalization estimate",
