@@ -26,8 +26,11 @@ class Config:
     max_hours: float = 4.0
     development: bool = False
     evidence: str = ""
+    init_checkpoint: str = ""
 
     def __post_init__(self):
+        if not isinstance(self.init_checkpoint, str):
+            raise ValueError("init_checkpoint must be a path string")
         integers = {
             "seed": self.seed,
             "epochs": self.epochs,

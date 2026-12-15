@@ -14,6 +14,7 @@ from fusion3d.data.prepare import sha256, write_json
 from fusion3d.data.sampler import SparseSampler
 from fusion3d.models.unet import DepthUNet
 from fusion3d.storage import CheckpointStore
+from fusion3d.training.initialization import initialize_from_checkpoint
 from fusion3d.training.metrics import DepthMetrics, masked_l1
 from fusion3d.training.runtime import (
     StopFlag,
@@ -72,6 +73,11 @@ def _train(config, variant, resume, stop, checkpoint_store=None):
     device = torch.device("cuda")
     seed_everything(config.seed, config.threads)
     model = DepthUNet(variant).to(device)
+    initialization = None
+    if config.init_checkpoint:
+        initialization = initialize_from_checkpoint(
+            model, config.init_checkpoint, sha256(config.manifest)
+        )
     optimizer = torch.optim.Adam(model.parameters(), lr=config.learning_rate)
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
         optimizer, T_max=config.epochs, eta_min=config.min_learning_rate
@@ -88,6 +94,8 @@ def _train(config, variant, resume, stop, checkpoint_store=None):
         "manifest_sha256": sha256(config.manifest),
         "variant": variant,
     }
+    if initialization is not None:
+        identity["init_checkpoint_sha256"] = initialization["source_checkpoint_sha256"]
     start_epoch, start_batch, best, elapsed = 0, 0, float("inf"), 0.0
     saved_loss, saved_pixels = 0.0, 0
     if resume:
@@ -111,6 +119,8 @@ def _train(config, variant, resume, stop, checkpoint_store=None):
         write_json(run / "config.json", config.to_dict())
         write_json(run / "environment.json", environment())
         write_json(run / "manifest.json", json.loads(Path(config.manifest).read_text()))
+        if initialization is not None:
+            write_json(run / "initialization.json", initialization)
         if config.evidence:
             write_json(run / "evidence.json", json.loads(Path(config.evidence).read_text()))
     started = time.monotonic()

@@ -1,0 +1,13 @@
+manifest = "data/prepared-kitti/manifest.json"
+output = "checkpoints/kitti-rgb-control"
+init_checkpoint = "checkpoints/kitti-development/m1/best.pt"
+seed = 0
+epochs = 15
+batch_size = 4
+crop = [176, 608]
+learning_rate = 0.0001
+min_learning_rate = 0.00001
+workers = 2
+threads = 4
+max_hours = 1.0
+development = true

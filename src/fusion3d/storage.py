@@ -16,6 +16,7 @@ ARTIFACTS = {
     "metrics.csv",
     "learning_curves.png",
     "evidence.json",
+    "initialization.json",
 }
 
 EVALUATION_ARTIFACTS = {
@@ -149,6 +150,14 @@ class HuggingFaceStore:
         remote = f"diagnostics/{run.name}"
         self._upload(run, {"diagnostics.json", "diagnostics.md"}, remote)
         print(f"Diagnostics saved to HF: {self.repo_id}/{remote}", flush=True)
+
+    def publish_experiment(self, run: Path) -> None:
+        run = Path(run)
+        if not (run / "plan.json").is_file():
+            raise ValueError("Experiment plan is missing")
+        remote = f"experiments/{run.name}"
+        self._upload(run, {"plan.json", "result.json", "summary.md"}, remote)
+        print(f"Experiment saved to HF: {self.repo_id}/{remote}", flush=True)
 
     def _upload(self, run, artifacts, remote):
         # Upload a fixed snapshot; temporary files and unrelated data cannot enter the commit.
