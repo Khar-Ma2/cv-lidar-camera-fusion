@@ -12,7 +12,7 @@ from torch.utils.data import DataLoader, Subset
 from fusion3d.config import Config
 from fusion3d.data.dataset import load_manifest
 from fusion3d.data.prepare import sha256, write_json
-from fusion3d.models.unet import DepthUNet
+from fusion3d.models.multiscale import build_model
 from fusion3d.training.baselines import interpolate
 from fusion3d.training.engine import make_dataset, move_batch, predict
 from fusion3d.training.metrics import DepthMetrics, DistanceMetrics
@@ -23,7 +23,7 @@ from fusion3d.viz.render import save_panel
 def load_model(checkpoint_path, device):
     checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=False)
     config = Config(**{**checkpoint["config"], "crop": tuple(checkpoint["config"]["crop"])})
-    model = DepthUNet(checkpoint["identity"]["variant"]).to(device)
+    model = build_model(checkpoint["identity"]["variant"], config.architecture).to(device)
     model.load_state_dict(checkpoint["model"])
     model.eval()
     return model, config, checkpoint["identity"]

@@ -77,7 +77,7 @@ def parser():
     check.add_argument("--check-model", action="store_true")
     training = commands.add_parser("train")
     training.add_argument("--config", default="configs/default.toml")
-    training.add_argument("--variant", choices=["m0", "m1"], required=True)
+    training.add_argument("--variant", choices=["m0", "m1", "rgb"], required=True)
     training.add_argument("--resume")
     training.add_argument("--storage-config")
     publish = commands.add_parser("publish")

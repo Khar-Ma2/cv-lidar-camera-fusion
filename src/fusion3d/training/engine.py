@@ -12,7 +12,7 @@ from tqdm import tqdm
 from fusion3d.data.dataset import DepthDataset
 from fusion3d.data.prepare import sha256, write_json
 from fusion3d.data.sampler import SparseSampler
-from fusion3d.models.unet import DepthUNet
+from fusion3d.models.multiscale import build_model
 from fusion3d.storage import CheckpointStore
 from fusion3d.training.initialization import initialize_from_checkpoint
 from fusion3d.training.metrics import DepthMetrics, masked_l1
@@ -72,7 +72,7 @@ def _train(config, variant, resume, stop, checkpoint_store=None):
     preflight(config)
     device = torch.device("cuda")
     seed_everything(config.seed, config.threads)
-    model = DepthUNet(variant).to(device)
+    model = build_model(variant, config.architecture).to(device)
     initialization = None
     if config.init_checkpoint:
         initialization = initialize_from_checkpoint(

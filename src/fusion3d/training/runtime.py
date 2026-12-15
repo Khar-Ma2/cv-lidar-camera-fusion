@@ -186,15 +186,15 @@ class StopFlag:
 @torch.inference_mode()
 def check_model_inputs(config):
     """Exercise both input sizes on CPU with gradients disabled; never update weights."""
-    from fusion3d.models.unet import DepthUNet
+    from fusion3d.models.multiscale import build_model
     from fusion3d.training.engine import make_dataset
 
     torch.set_num_threads(config.threads)
     results = {}
     with torch.random.fork_rng(devices=[]):
         torch.manual_seed(config.seed)
-        for variant in ("m0", "m1"):
-            model = DepthUNet(variant).eval()
+        for variant in ("m0", "m1", "rgb") if config.architecture == "multiscale" else ("m0", "m1"):
+            model = build_model(variant, config.architecture).eval()
             measurements = []
             for split in ("fit", "dev"):
                 sample = make_dataset(config, split)[0]

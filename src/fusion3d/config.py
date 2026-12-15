@@ -27,8 +27,13 @@ class Config:
     development: bool = False
     evidence: str = ""
     init_checkpoint: str = ""
+    architecture: str = "early"
 
     def __post_init__(self):
+        if self.architecture not in {"early", "multiscale"}:
+            raise ValueError("Unknown architecture")
+        if self.architecture != "early" and self.init_checkpoint:
+            raise ValueError("Multiscale experiments must start from random initialization")
         if not isinstance(self.init_checkpoint, str):
             raise ValueError("init_checkpoint must be a path string")
         integers = {
@@ -65,7 +70,10 @@ class Config:
             raise ValueError("Invalid learning rate or time limit")
 
     def to_dict(self):
-        return asdict(self)
+        values = asdict(self)
+        if self.architecture == "early":
+            values.pop("architecture")  # Preserve fingerprints of existing early-fusion runs.
+        return values
 
     def fingerprint(self):
         return hashlib.sha256(json.dumps(self.to_dict(), sort_keys=True).encode()).hexdigest()

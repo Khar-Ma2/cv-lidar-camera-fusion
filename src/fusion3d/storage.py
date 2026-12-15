@@ -26,7 +26,11 @@ EVALUATION_ARTIFACTS = {
     "error_by_distance.png",
     "summary.json",
     "summary.md",
-    *(f"{method}_{index:02d}.png" for method in ("B1", "B2", "M0", "M1") for index in range(3)),
+    *(
+        f"{method}_{index:02d}.png"
+        for method in ("B1", "B2", "M0", "M1", "RGB")
+        for index in range(3)
+    ),
 }
 
 GEOMETRY_ARTIFACTS = {
