@@ -1,0 +1,14 @@
+output = "data/prepared-kitti-large"
+cache = "data/kitti-large-cache"
+reference_manifest = "data/prepared-kitti/manifest.json"
+frames = 5000
+max_per_drive = 400
+max_drives = 20
+min_frames_per_drive = 250
+crop = [352, 1216]
+
+[sources]
+annotated = "https://s3.eu-central-1.amazonaws.com/avg-kitti/data_depth_annotated.zip"
+velodyne = "https://s3.eu-central-1.amazonaws.com/avg-kitti/data_depth_velodyne.zip"
+raw_template = "https://s3.eu-central-1.amazonaws.com/avg-kitti/raw_data/{recording}/{drive}.zip"
+calibration_template = "https://s3.eu-central-1.amazonaws.com/avg-kitti/raw_data/{date}_calib.zip"
