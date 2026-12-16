@@ -171,8 +171,10 @@ def main():
         "max_iterations": args.max_iterations,
         "first": first.to_dict(),
         "second": load_config("configs/kitti-guided-residual.toml").to_dict(),
-        "decision": "Stop after iteration one if RGB beats its matched control and frozen M1 by at least one percent; "
-        "otherwise run spatially guided correction",
+        "decision": (
+            "Stop after iteration one if RGB beats its matched control and frozen M1 "
+            "by at least one percent; otherwise run spatially guided correction"
+        ),
         "test_used": False,
         "code_sha256": code_digest(),
     }
