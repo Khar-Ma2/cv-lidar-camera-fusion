@@ -48,5 +48,18 @@ expected = -2 * sum(
 assert sp.simplify(sp.diff(color_local, color).subs(color, 0) - expected) == 0
 report["color_bias_initial_output_preserved"] = sp.simplify(color_local.subs(color, 0) - local) == 0
 report["color_bias_initial_derivative"] = str(expected)
+context_gate, correction = sp.symbols("context_gate correction", real=True)
+context_output = base + sp.tanh(context_gate) * correction
+assert sp.simplify(context_output.subs(context_gate, 0) - base) == 0
+assert sp.diff(context_output, context_gate).subs(context_gate, 0) == correction
+bound, local_depth = sp.Rational(2, 80), sp.symbols("local_depth", real=True)
+sparse_correction = bound * sp.tanh((local_depth - base) / bound)
+assert sp.limit(sparse_correction, local_depth, sp.oo) == bound
+assert sp.limit(sparse_correction, local_depth, -sp.oo) == -bound
+report["context_zero_gate_preserves_source"] = True
+report["context_initial_gate_derivative"] = str(correction)
+report["sparse_correction_bound_normalized"] = str(bound)
+report["sparse_correction"] = str(sparse_correction)
+report["sparse_empty_windows"] = "Validity indicator multiplies the correction by zero"
 write_json("outputs/refiner-math-checks.json", report)
 print(json.dumps(report, indent=2))

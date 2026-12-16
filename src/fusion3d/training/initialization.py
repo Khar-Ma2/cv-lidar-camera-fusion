@@ -10,6 +10,29 @@ def initialize_from_checkpoint(model, path, manifest_sha256):
     identity = checkpoint["identity"]
     if identity["manifest_sha256"] != manifest_sha256:
         raise ValueError("Initialization checkpoint refers to another manifest")
+    if getattr(model, "context", None):
+        if (
+            identity["variant"] != "m1"
+            or checkpoint["config"].get("architecture") != "bilateral_residual"
+        ):
+            raise ValueError("Context refinement requires the bilateral depth-only control")
+        state = {name: value.clone() for name, value in checkpoint["model"].items()}
+        state["enc0.0.weight"][:, :3] = 0
+        state["color_strength"] = torch.zeros_like(state["color_strength"])
+        # Retain identically seeded new heads; their zero gate preserves the source function.
+        initial = model.state_dict()
+        state.update({k: v for k, v in initial.items() if k.startswith("context_")})
+        model.load_state_dict(state, strict=True)
+        return {
+            "source_checkpoint_sha256": sha256(path),
+            "source_variant": "m1",
+            "source_epoch": checkpoint["epoch"],
+            "source_identity": identity,
+            "mode": "bilateral_control_with_zero_rgb_kernels_and_context_gate",
+            "optimizer_state": "fresh",
+            "scheduler_state": "fresh",
+            "note": "Identical source and new heads for both variants; frozen original backbone",
+        }
     if getattr(model, "bilateral", False):
         if (
             identity["variant"] != "m1"

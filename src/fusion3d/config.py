@@ -36,6 +36,8 @@ class Config:
             "residual",
             "guided_residual",
             "bilateral_residual",
+            "multiradius_residual",
+            "sparse_residual",
         }:
             raise ValueError("Unknown architecture")
         if self.architecture == "multiscale" and self.init_checkpoint:

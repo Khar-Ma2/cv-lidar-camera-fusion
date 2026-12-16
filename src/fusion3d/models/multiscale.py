@@ -74,13 +74,21 @@ class MultiScaleDepth(nn.Module):
 
 
 def build_model(variant, architecture="early"):
-    if architecture in {"residual", "guided_residual", "bilateral_residual"}:
+    if architecture in {
+        "residual",
+        "guided_residual",
+        "bilateral_residual",
+        "multiradius_residual",
+        "sparse_residual",
+    }:
         from fusion3d.models.refiner import DepthRefiner
 
         return DepthRefiner(
             variant,
             guided=architecture != "residual",
-            bilateral=architecture == "bilateral_residual",
+            bilateral=architecture
+            in {"bilateral_residual", "multiradius_residual", "sparse_residual"},
+            context={"multiradius_residual": "wide", "sparse_residual": "sparse"}.get(architecture),
         )
     if architecture == "multiscale":
         return MultiScaleDepth(variant)

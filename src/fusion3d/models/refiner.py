@@ -14,13 +14,16 @@ from fusion3d.models.unet import block
 
 
 class DepthRefiner(nn.Module):
-    def __init__(self, variant="m0", *, guided=False, bilateral=False):
+    def __init__(self, variant="m0", *, guided=False, bilateral=False, context=None):
         super().__init__()
         if variant not in {"m0", "m1"}:
             raise ValueError("Refinement supports m0 or m1")
         if bilateral and not guided:
             raise ValueError("RGB distance bias requires spatial guidance")
+        if context not in {None, "wide", "sparse"} or (context and not bilateral):
+            raise ValueError("Additional context requires bilateral refinement")
         self.variant, self.guided, self.bilateral = variant, guided, bilateral
+        self.context = context
         if bilateral:
             self.color_strength = nn.Parameter(torch.zeros(()))
         self.base = MultiScaleDepth("m1").requires_grad_(False)
@@ -33,6 +36,10 @@ class DepthRefiner(nn.Module):
         if guided:
             self.affinity = nn.Conv2d(16, 9, 1)
             self.gate = nn.Conv2d(16, 1, 1)
+        if context:
+            self.context_affinity = nn.Conv2d(16, 9 if context == "wide" else 25, 1)
+            self.context_gate = nn.Conv2d(16, 1, 1)
+            self.context_color_strength = nn.Parameter(torch.zeros(()))
         for name, layer in self.named_modules():
             if not name.startswith("base") and isinstance(layer, nn.Conv2d):
                 nn.init.kaiming_normal_(layer.weight, nonlinearity="relu")
@@ -42,6 +49,9 @@ class DepthRefiner(nn.Module):
         if guided:
             nn.init.zeros_(self.gate.weight)
             nn.init.zeros_(self.gate.bias)
+        if context:
+            nn.init.zeros_(self.context_gate.weight)
+            nn.init.zeros_(self.context_gate.bias)
         self.base.eval()
 
     def train(self, mode=True):
@@ -86,4 +96,39 @@ class DepthRefiner(nn.Module):
             weights = logits.softmax(dim=1)
             local = (weights * neighbours).sum(dim=1, keepdim=True)
             prediction = prediction + torch.tanh(self.gate(x)) * (local - depth)
+        prediction = prediction.clamp_min(0)
+        if self.context:
+            prediction = self.refine_context(x, image, prediction, sparse, mask_in)
         return prediction.clamp_min(0)
+
+    def refine_context(self, features, image, prediction, sparse, mask):
+        # Both stencils span 5x5 pixels: nine dilated predictions or 25 measurements.
+        kernel, dilation = (3, 2) if self.context == "wide" else (5, 1)
+        padding = dilation * (kernel // 2)
+
+        def neighbours(value, mode):
+            padded = F.pad(value, (padding,) * 4, mode=mode)
+            patches = F.unfold(padded, kernel, dilation=dilation)
+            return patches.reshape(*value.shape[:2], kernel * kernel, *value.shape[-2:])
+
+        colors = neighbours(image, "replicate")
+        distance = (colors - image.unsqueeze(2)).square().mean(dim=1)
+        distance = (distance / 0.01).clamp_max(20)
+        logits = self.context_affinity(features)
+        logits = logits - 2 * self.context_color_strength.tanh() * distance
+        if self.context == "wide":
+            values = neighbours(prediction, "replicate").squeeze(1)
+            local = (logits.softmax(1) * values).sum(1, keepdim=True)
+            correction = local - prediction
+        else:
+            # Exclude absent samples and padding. An empty window makes no correction.
+            valid = neighbours(mask, "constant").squeeze(1) > 0
+            weights = logits.masked_fill(~valid, -1e4).softmax(1) * valid
+            weights = weights / weights.sum(1, keepdim=True).clamp_min(1e-8)
+            values = neighbours(sparse, "constant").squeeze(1)
+            local = (weights * values).sum(1, keepdim=True)
+            # KITTI raw LiDAR is noisy; bound rather than hard-copy its measurements.
+            bound = 2.0 / 80.0
+            correction = bound * torch.tanh((local - prediction) / bound)
+            correction = correction * valid.any(1, keepdim=True)
+        return prediction + self.context_gate(features).tanh() * correction
