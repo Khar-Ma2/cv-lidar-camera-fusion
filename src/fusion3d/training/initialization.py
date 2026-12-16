@@ -10,6 +10,20 @@ def initialize_from_checkpoint(model, path, manifest_sha256):
     identity = checkpoint["identity"]
     if identity["manifest_sha256"] != manifest_sha256:
         raise ValueError("Initialization checkpoint refers to another manifest")
+    if hasattr(model, "base"):
+        if identity["variant"] != "m1" or checkpoint["config"].get("architecture") != "multiscale":
+            raise ValueError("Refiner requires a project multiscale M1 checkpoint")
+        model.base.load_state_dict(checkpoint["model"], strict=True)
+        return {
+            "source_checkpoint_sha256": sha256(path),
+            "source_variant": "m1",
+            "source_epoch": checkpoint["epoch"],
+            "source_identity": identity,
+            "mode": "frozen_m1_with_zero_output_refiner",
+            "optimizer_state": "fresh",
+            "scheduler_state": "fresh",
+            "note": "Only the randomly initialized corrector is trained; M1 is frozen",
+        }
     source_variant = identity["variant"]
     state = {name: value.clone() for name, value in checkpoint["model"].items()}
     mode = "same_variant"

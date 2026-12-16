@@ -78,7 +78,9 @@ def _train(config, variant, resume, stop, checkpoint_store=None):
         initialization = initialize_from_checkpoint(
             model, config.init_checkpoint, sha256(config.manifest)
         )
-    optimizer = torch.optim.Adam(model.parameters(), lr=config.learning_rate)
+    optimizer = torch.optim.Adam(
+        (p for p in model.parameters() if p.requires_grad), lr=config.learning_rate
+    )
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
         optimizer, T_max=config.epochs, eta_min=config.min_learning_rate
     )

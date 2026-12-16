@@ -1,0 +1,14 @@
+manifest = "data/prepared-kitti/manifest.json"
+output = "checkpoints/kitti-residual"
+architecture = "residual"
+init_checkpoint = "checkpoints/kitti-multiscale/m1/best.pt"
+seed = 0
+epochs = 20
+batch_size = 4
+crop = [176, 608]
+learning_rate = 0.0003
+min_learning_rate = 0.00001
+workers = 2
+threads = 4
+max_hours = 0.4
+development = true

@@ -30,9 +30,9 @@ class Config:
     architecture: str = "early"
 
     def __post_init__(self):
-        if self.architecture not in {"early", "multiscale"}:
+        if self.architecture not in {"early", "multiscale", "residual", "guided_residual"}:
             raise ValueError("Unknown architecture")
-        if self.architecture != "early" and self.init_checkpoint:
+        if self.architecture == "multiscale" and self.init_checkpoint:
             raise ValueError("Multiscale experiments must start from random initialization")
         if not isinstance(self.init_checkpoint, str):
             raise ValueError("init_checkpoint must be a path string")
