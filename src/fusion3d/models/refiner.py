@@ -1,8 +1,9 @@
-"""Frozen project depth backbone with a small supervised residual corrector.
+"""Project depth backbone with a small supervised residual corrector.
 
 Inspired by coarse-to-fine residual refinement in MSG-CHN and ScaffNet/FusionNet.
 The optional spatial stage learns weights over nine neighbouring depth values;
 it uses standard PyTorch operations and is not an implementation of DGDF/CSPN.
+The backbone is frozen by default; the enlarged-data experiment explicitly trains it.
 """
 
 import torch
@@ -14,7 +15,9 @@ from fusion3d.models.unet import block
 
 
 class DepthRefiner(nn.Module):
-    def __init__(self, variant="m0", *, guided=False, bilateral=False, context=None):
+    def __init__(
+        self, variant="m0", *, guided=False, bilateral=False, context=None, train_backbone=False
+    ):
         super().__init__()
         if variant not in {"m0", "m1"}:
             raise ValueError("Refinement supports m0 or m1")
@@ -24,9 +27,10 @@ class DepthRefiner(nn.Module):
             raise ValueError("Additional context requires bilateral refinement")
         self.variant, self.guided, self.bilateral = variant, guided, bilateral
         self.context = context
+        self.train_backbone = train_backbone
         if bilateral:
             self.color_strength = nn.Parameter(torch.zeros(()))
-        self.base = MultiScaleDepth("m1").requires_grad_(False)
+        self.base = MultiScaleDepth("m1").requires_grad_(train_backbone)
         self.enc0 = block(6, 16)
         self.enc1 = block(16, 32)
         self.bridge = block(32, 64)
@@ -56,12 +60,16 @@ class DepthRefiner(nn.Module):
 
     def train(self, mode=True):
         super().train(mode)
-        self.base.eval()
+        if not self.train_backbone:
+            self.base.eval()
         return self
 
     def forward(self, image, sparse, mask_in):
-        with torch.no_grad():
+        if self.train_backbone:
             depth = self.base(None, sparse, mask_in)
+        else:
+            with torch.no_grad():
+                depth = self.base(None, sparse, mask_in)
         if self.variant == "m1":
             image = depth.new_zeros(depth.shape[0], 3, *depth.shape[-2:])
         if image.shape != (depth.shape[0], 3, *depth.shape[-2:]):

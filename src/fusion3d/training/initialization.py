@@ -2,12 +2,52 @@
 
 import torch
 
+from fusion3d.data.dataset import load_manifest
 from fusion3d.data.prepare import sha256
 
 
-def initialize_from_checkpoint(model, path, manifest_sha256):
+def initialize_from_checkpoint(
+    model, path, manifest_sha256, *, transfer_manifest="", target_manifest=None
+):
     checkpoint = torch.load(path, map_location="cpu", weights_only=False)
     identity = checkpoint["identity"]
+    if transfer_manifest:
+        if sha256(transfer_manifest) != identity["manifest_sha256"]:
+            raise ValueError("Transfer manifest does not match the initialization checkpoint")
+        if not target_manifest or sha256(target_manifest) != manifest_sha256:
+            raise ValueError("Target transfer manifest differs")
+        original = load_manifest(transfer_manifest, verify_files=True)
+        target = load_manifest(target_manifest, verify_files=True)
+
+        def held_frames(manifest):
+            return {frame["id"]: frame for frame in manifest["frames"] if frame["split"] != "fit"}
+
+        if held_frames(original) != held_frames(target):
+            raise ValueError("Transfer must preserve every dev/test record and frame hash")
+        if (
+            identity["variant"] != "m1"
+            or checkpoint["config"].get("architecture") != "sparse_residual"
+            or getattr(model, "context", None) != "sparse"
+        ):
+            raise ValueError("Larger-data transfer requires the project sparse M1 control")
+        state = {name: value.clone() for name, value in checkpoint["model"].items()}
+        state["enc0.0.weight"][:, :3] = 0
+        state["color_strength"].zero_()
+        state["context_color_strength"].zero_()
+        model.load_state_dict(state, strict=True)
+        return {
+            "source_checkpoint_sha256": sha256(path),
+            "source_variant": "m1",
+            "source_epoch": checkpoint["epoch"],
+            "source_identity": identity,
+            "mode": "same_sparse_control_on_enlarged_fit_with_unchanged_dev_test",
+            "source_manifest_sha256": sha256(transfer_manifest),
+            "target_manifest_sha256": manifest_sha256,
+            "optimizer_state": "fresh",
+            "scheduler_state": "fresh",
+            "train_backbone": model.train_backbone,
+            "note": "Both variants start from the identical function; only fit data expands",
+        }
     if identity["manifest_sha256"] != manifest_sha256:
         raise ValueError("Initialization checkpoint refers to another manifest")
     if getattr(model, "context", None):

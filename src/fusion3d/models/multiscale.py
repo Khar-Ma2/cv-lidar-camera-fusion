@@ -73,7 +73,7 @@ class MultiScaleDepth(nn.Module):
         return F.softplus(self.head(output))
 
 
-def build_model(variant, architecture="early"):
+def build_model(variant, architecture="early", *, train_backbone=False):
     if architecture in {
         "residual",
         "guided_residual",
@@ -89,6 +89,7 @@ def build_model(variant, architecture="early"):
             bilateral=architecture
             in {"bilateral_residual", "multiradius_residual", "sparse_residual"},
             context={"multiradius_residual": "wide", "sparse_residual": "sparse"}.get(architecture),
+            train_backbone=train_backbone,
         )
     if architecture == "multiscale":
         return MultiScaleDepth(variant)

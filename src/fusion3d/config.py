@@ -28,6 +28,8 @@ class Config:
     evidence: str = ""
     init_checkpoint: str = ""
     architecture: str = "early"
+    train_backbone: bool = False
+    init_manifest: str = ""
 
     def __post_init__(self):
         if self.architecture not in {
@@ -44,6 +46,12 @@ class Config:
             raise ValueError("Multiscale experiments must start from random initialization")
         if not isinstance(self.init_checkpoint, str):
             raise ValueError("init_checkpoint must be a path string")
+        if type(self.train_backbone) is not bool or not isinstance(self.init_manifest, str):
+            raise ValueError("Invalid backbone or transfer-manifest setting")
+        if self.train_backbone and self.architecture != "sparse_residual":
+            raise ValueError("Backbone fine-tuning is currently defined only for sparse refinement")
+        if self.init_manifest and not self.init_checkpoint:
+            raise ValueError("A transfer manifest requires an initialization checkpoint")
         integers = {
             "seed": self.seed,
             "epochs": self.epochs,
@@ -81,6 +89,10 @@ class Config:
         values = asdict(self)
         if self.architecture == "early":
             values.pop("architecture")  # Preserve fingerprints of existing early-fusion runs.
+        if not self.train_backbone:
+            values.pop("train_backbone")
+        if not self.init_manifest:
+            values.pop("init_manifest")
         return values
 
     def fingerprint(self):

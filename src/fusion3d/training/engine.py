@@ -72,11 +72,17 @@ def _train(config, variant, resume, stop, checkpoint_store=None):
     preflight(config)
     device = torch.device("cuda")
     seed_everything(config.seed, config.threads)
-    model = build_model(variant, config.architecture).to(device)
+    model = build_model(variant, config.architecture, train_backbone=config.train_backbone).to(
+        device
+    )
     initialization = None
     if config.init_checkpoint:
         initialization = initialize_from_checkpoint(
-            model, config.init_checkpoint, sha256(config.manifest)
+            model,
+            config.init_checkpoint,
+            sha256(config.manifest),
+            transfer_manifest=config.init_manifest,
+            target_manifest=config.manifest,
         )
     optimizer = torch.optim.Adam(
         (p for p in model.parameters() if p.requires_grad), lr=config.learning_rate

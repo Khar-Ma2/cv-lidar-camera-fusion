@@ -23,7 +23,9 @@ from fusion3d.viz.render import save_panel
 def load_model(checkpoint_path, device):
     checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=False)
     config = Config(**{**checkpoint["config"], "crop": tuple(checkpoint["config"]["crop"])})
-    model = build_model(checkpoint["identity"]["variant"], config.architecture).to(device)
+    model = build_model(
+        checkpoint["identity"]["variant"], config.architecture, train_backbone=config.train_backbone
+    ).to(device)
     model.load_state_dict(checkpoint["model"])
     model.eval()
     return model, config, checkpoint["identity"]
