@@ -18,6 +18,16 @@ from fusion3d.training.initialization import initialize_from_checkpoint
 from fusion3d.training.runtime import code_digest, require_cuda, seed_everything
 
 
+def publish_audit(campaign, store):
+    """Include forward checks in the storage interface's permitted summary artifact."""
+    sections = ["# Context experiment initialization checks", ""]
+    for filename in ("reference-evaluation.json", "initialization-audit.json"):
+        value = json.loads((campaign / filename).read_text())
+        sections += [f"## {filename}", "", "```json", json.dumps(value, indent=2), "```", ""]
+    (campaign / "summary.md").write_text("\n".join(sections))
+    store.publish_experiment(campaign)
+
+
 @torch.inference_mode()
 def audit_initialization(configs, reference, device):
     sample = make_dataset(configs[0], "dev")[0]
@@ -101,7 +111,7 @@ def main():
     write_json(
         campaign / "initialization-audit.json", audit_initialization(configs, reference, device)
     )
-    store.publish_experiment(campaign)
+    publish_audit(campaign, store)
     results = [iteration(config, store, baseline_mae) for config in configs]
     candidates = {"previous/M0": plan["previous_rgb_dev_mae_m"], "previous/M1": baseline_mae}
     for config, result in zip(configs, results, strict=True):
