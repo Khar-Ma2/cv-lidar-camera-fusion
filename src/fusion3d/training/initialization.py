@@ -10,6 +10,28 @@ def initialize_from_checkpoint(model, path, manifest_sha256):
     identity = checkpoint["identity"]
     if identity["manifest_sha256"] != manifest_sha256:
         raise ValueError("Initialization checkpoint refers to another manifest")
+    if getattr(model, "bilateral", False):
+        if (
+            identity["variant"] != "m1"
+            or checkpoint["config"].get("architecture") != "guided_residual"
+        ):
+            raise ValueError("RGB distance refinement requires the audited guided depth control")
+        state = {name: value.clone() for name, value in checkpoint["model"].items()}
+        # The source control always used zero RGB. Zero those unused kernels so the
+        # fusion variant initially has the same function even with actual RGB.
+        state["enc0.0.weight"][:, :3] = 0
+        state["color_strength"] = torch.zeros_like(model.color_strength, device="cpu")
+        model.load_state_dict(state, strict=True)
+        return {
+            "source_checkpoint_sha256": sha256(path),
+            "source_variant": "m1",
+            "source_epoch": checkpoint["epoch"],
+            "source_identity": identity,
+            "mode": "guided_control_with_zero_rgb_kernels_and_color_bias",
+            "optimizer_state": "fresh",
+            "scheduler_state": "fresh",
+            "note": "Same warm start for both controls; frozen original backbone",
+        }
     if hasattr(model, "base"):
         if identity["variant"] != "m1" or checkpoint["config"].get("architecture") != "multiscale":
             raise ValueError("Refiner requires a project multiscale M1 checkpoint")

@@ -30,7 +30,13 @@ class Config:
     architecture: str = "early"
 
     def __post_init__(self):
-        if self.architecture not in {"early", "multiscale", "residual", "guided_residual"}:
+        if self.architecture not in {
+            "early",
+            "multiscale",
+            "residual",
+            "guided_residual",
+            "bilateral_residual",
+        }:
             raise ValueError("Unknown architecture")
         if self.architecture == "multiscale" and self.init_checkpoint:
             raise ValueError("Multiscale experiments must start from random initialization")

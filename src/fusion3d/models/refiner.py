@@ -14,11 +14,15 @@ from fusion3d.models.unet import block
 
 
 class DepthRefiner(nn.Module):
-    def __init__(self, variant="m0", *, guided=False):
+    def __init__(self, variant="m0", *, guided=False, bilateral=False):
         super().__init__()
         if variant not in {"m0", "m1"}:
             raise ValueError("Refinement supports m0 or m1")
-        self.variant, self.guided = variant, guided
+        if bilateral and not guided:
+            raise ValueError("RGB distance bias requires spatial guidance")
+        self.variant, self.guided, self.bilateral = variant, guided, bilateral
+        if bilateral:
+            self.color_strength = nn.Parameter(torch.zeros(()))
         self.base = MultiScaleDepth("m1").requires_grad_(False)
         self.enc0 = block(6, 16)
         self.enc1 = block(16, 32)
@@ -72,7 +76,14 @@ class DepthRefiner(nn.Module):
         if self.guided:
             neighbours = F.unfold(F.pad(depth, (1, 1, 1, 1), mode="replicate"), 3)
             neighbours = neighbours.reshape(depth.shape[0], 9, *depth.shape[-2:])
-            weights = self.affinity(x).softmax(dim=1)
+            logits = self.affinity(x)
+            if self.bilateral:
+                colors = F.unfold(F.pad(image, (1, 1, 1, 1), mode="replicate"), 3)
+                colors = colors.reshape(image.shape[0], 3, 9, *image.shape[-2:])
+                distance = (colors - image.unsqueeze(2)).square().mean(dim=1)
+                distance = (distance / 0.01).clamp_max(20)
+                logits = logits - 2 * self.color_strength.tanh() * distance
+            weights = logits.softmax(dim=1)
             local = (weights * neighbours).sum(dim=1, keepdim=True)
             prediction = prediction + torch.tanh(self.gate(x)) * (local - depth)
         return prediction.clamp_min(0)

@@ -28,12 +28,25 @@ report = {
         "The zero-initialized correction equals a positive base depth exactly",
         "No autograd backward, optimizer steps or training executed",
     ],
-    "residual": str(residual), "guided": str(guided),
+    "residual": str(residual),
+    "guided": str(guided),
     "residual_derivative_z": str(sp.diff(residual, z)),
     "guided_derivative_gate": str(sp.diff(guided, gate)),
     "softmax_derivative_rule": "tanh(gate) * weight_j * (neighbour_j - local)",
     "initial_residual_derivative_z": str(sp.diff(residual, z).subs(z, 0)),
     "initial_output_equals_base": True,
 }
+color = sp.symbols("color", real=True)
+distances = sp.symbols("d0:3", nonnegative=True)
+biased = [a - 2 * sp.tanh(color) * d for a, d in zip(logits, distances, strict=True)]
+color_weights = [sp.exp(a) / sum(sp.exp(v) for v in biased) for a in biased]
+color_local = sum(w * n for w, n in zip(color_weights, neighbours, strict=True))
+mean_distance = sum(w * d for w, d in zip(weights, distances, strict=True))
+expected = -2 * sum(
+    w * n * (d - mean_distance) for w, n, d in zip(weights, neighbours, distances, strict=True)
+)
+assert sp.simplify(sp.diff(color_local, color).subs(color, 0) - expected) == 0
+report["color_bias_initial_output_preserved"] = sp.simplify(color_local.subs(color, 0) - local) == 0
+report["color_bias_initial_derivative"] = str(expected)
 write_json("outputs/refiner-math-checks.json", report)
 print(json.dumps(report, indent=2))

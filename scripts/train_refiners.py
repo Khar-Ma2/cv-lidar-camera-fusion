@@ -33,16 +33,18 @@ def iteration(config, store, baseline_mae):
         "protocol": [
             "Same frozen project multiscale M1 in both models; no backbone updates",
             "Same corrector graph, parameter counts, seed and initialization in both variants",
+            "Initialization provenance is saved; later experiments may warm start the corrector",
             "M0 receives RGB; M1 receives constant zero RGB; neither receives target as input",
-            "Initial correction is zero, so both models initially equal the frozen M1",
+            "Both variants initially equal their declared initialization reference",
             "Train only corrector on fit, select best by complete dev held MAE",
-            "Epoch zero baseline is eligible: refinement may not improve dev",
+            "Initialization reference is eligible: refinement may not improve dev",
             "Same epochs, crops, augmentation, optimizer and cosine schedule",
             "One seed and one dev drive; no test evaluation or significance claim",
         ],
         "sources": [
             "https://arxiv.org/abs/2106.02994",
             "https://github.com/anglixjtu/msg_chn_wacv20",
+            "https://www.microsoft.com/en-us/research/publication/joint-bilateral-upsampling/",
         ],
     }
     for variant in plan["variants"]:
@@ -92,6 +94,13 @@ def iteration(config, store, baseline_mae):
         raise ValueError("Evaluation refers to different checkpoints/data")
     selections = {}
     source = torch.load(config.init_checkpoint, map_location="cpu", weights_only=False)
+    base_state = source["model"]
+    if any(name.startswith("base.") for name in base_state):
+        base_state = {
+            name.removeprefix("base."): value
+            for name, value in base_state.items()
+            if name.startswith("base.")
+        }
     for variant in ("m0", "m1"):
         directory = Path(config.output) / variant
         with (directory / "metrics.csv").open() as stream:
@@ -101,7 +110,7 @@ def iteration(config, store, baseline_mae):
         last = torch.load(directory / "last.pt", map_location="cpu", weights_only=False)
         if len(rows) != config.epochs or checkpoint["epoch"] != best + 1:
             raise ValueError("Best epoch audit failed")
-        for name, value in source["model"].items():
+        for name, value in base_state.items():
             if not torch.equal(value, checkpoint["model"][f"base.{name}"]):
                 raise ValueError("Best backbone changed")
             if not torch.equal(value, last["model"][f"base.{name}"]):
@@ -134,7 +143,7 @@ def iteration(config, store, baseline_mae):
     (output / "summary.md").write_text(
         "# Frozen-backbone refinement (development)\n\n"
         + (evaluation / "metrics.md").read_text()
-        + f"\nFrozen M1 MAE: {baseline_mae:.6f} m.\n"
+        + f"\nInitialization reference MAE: {baseline_mae:.6f} m.\n"
         + f"Lowest dev MAE including epoch zero: {result['lowest_dev_mae']}.\n"
         + "\n".join(plan["protocol"])
         + "\n"
