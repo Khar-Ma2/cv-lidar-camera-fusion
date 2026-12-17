@@ -53,7 +53,8 @@ def main():
             "manifest_sha256": identity["manifest_sha256"],
         }
         print(
-            f"{variant}: recovered epoch {checkpoint['epoch']}, next batch {checkpoint['next_batch']}",
+            f"{variant}: recovered epoch {checkpoint['epoch']}, "
+            f"next batch {checkpoint['next_batch']}",
             flush=True,
         )
     output = Path("outputs/kitti-large-recovery")
