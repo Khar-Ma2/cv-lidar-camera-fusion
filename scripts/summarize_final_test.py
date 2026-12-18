@@ -30,7 +30,18 @@ def main():
     assert result["split"] == "test" and len(result["frames"]) == 251
     assert result["manifest_sha256"] == audit["manifest_sha256"]
     assert result["checkpoints"] == expected
-    assert len({frame["id"] for frame in result["frames"]}) == 251
+    ids = {frame["id"] for frame in result["frames"]}
+    recorded = json.loads(
+        (Path(audit["snapshot"]) / "runs/kitti-large-finetune/m0/manifest.json").read_text()
+    )
+    assert ids == {frame["id"] for frame in recorded["frames"] if frame["split"] == "test"}
+    assert len(ids) == 251
+    with np.load(root / remote / "input_masks.npz", allow_pickle=False) as masks:
+        assert set(masks.files) == ids
+        for frame in result["frames"]:
+            assert frame["shape"] == [352, 1216]
+            assert hashlib.sha256(masks[frame["id"]].tobytes()).hexdigest() == frame["mask_sha256"]
+    assert set(result["metrics"]) == {"B1", "B2", "M0", "M1"}
     assert all(frame["id"].startswith("2011_10_03_drive_0047_sync_") for frame in result["frames"])
     metrics = result["metrics"]
     for mask in ("held", "mask_t"):
@@ -72,6 +83,22 @@ def main():
             f"{t['mae_m']:.6f} | {t['rmse_m']:.6f} |"
         )
     (output / "test-table.md").write_text("\n".join(lines) + "\n")
+    import matplotlib
+
+    matplotlib.use("Agg")
+    from matplotlib import pyplot as plt
+
+    figure, axes = plt.subplots(1, 2, figsize=(8, 3.5), constrained_layout=True)
+    methods = ["B1", "B2", "M1", "M0"]
+    for axis, key, title in zip(axes, ("mae_m", "rmse_m"), ("MAE (m)", "RMSE (m)"), strict=True):
+        values = [metrics[method]["held"][key] for method in methods]
+        axis.bar(methods, values, color=["#aaa", "#888", "#c56722", "#2369a1"])
+        axis.set(ylabel=title, ylim=(0, max(values) * 1.18), title="Test, 251 frames")
+        axis.bar_label(axis.containers[0], fmt="%.4f", padding=3)
+    figures = Path("docs/figures")
+    figures.mkdir(parents=True, exist_ok=True)
+    figure.savefig(figures / "final-test-comparison.png", dpi=180)
+    plt.close(figure)
     print(
         json.dumps(
             {k: v for k, v in comparison.items() if k not in {"snapshot", "environment"}},
