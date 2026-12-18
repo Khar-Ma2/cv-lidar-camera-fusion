@@ -64,7 +64,7 @@ def evaluate_methods(config, split, output, models, device, limit=None):
     output = Path(output)
     if (output / "metrics.json").exists():
         raise ValueError("Evaluation output already exists; use a new directory")
-    load_manifest(config.manifest, verify_files=True)
+    load_manifest(config.manifest, verify_files=True, verify_split=split)
     dataset = make_dataset(config, split)
     if split == "fit":
         raise ValueError("Evaluation requires dev or test")

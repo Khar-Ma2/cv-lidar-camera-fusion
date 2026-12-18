@@ -13,7 +13,9 @@ from fusion3d.data.prepare import sha256
 from fusion3d.data.sampler import SparseSampler
 
 
-def load_manifest(path, verify_files=False):
+def load_manifest(path, verify_files=False, *, verify_split=None):
+    if verify_split not in {None, "fit", "dev", "test"}:
+        raise ValueError("Unknown file-verification split")
     path = Path(path).resolve()
     manifest = json.loads(path.read_text())
     if manifest.get("version") != 1 or manifest.get("kind") not in {"d1", "real"}:
@@ -34,7 +36,11 @@ def load_manifest(path, verify_files=False):
         file = (path.parent / frame["file"]).resolve()
         if not file.is_relative_to(path.parent):
             raise ValueError("Frame file must be inside the manifest directory")
-        if verify_files and sha256(file) != frame["sha256"]:
+        if (
+            verify_files
+            and (verify_split is None or split == verify_split)
+            and sha256(file) != frame["sha256"]
+        ):
             raise ValueError(f"Checksum mismatch: {file}")
     if not all(
         any(frame["split"] == split for frame in manifest["frames"])
