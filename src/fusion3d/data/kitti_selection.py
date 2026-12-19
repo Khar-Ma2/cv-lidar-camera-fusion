@@ -9,8 +9,9 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from fusion3d.data.prepare import import_real, sha256, write_json
+from fusion3d.data.prepare import import_real
 from fusion3d.data.sources import ArchiveSource, HttpArchive, LocalArchive
+from fusion3d.utils.files import sha256, write_json
 
 
 def prepare_selection(source: ArchiveSource, cache, destination, splits):

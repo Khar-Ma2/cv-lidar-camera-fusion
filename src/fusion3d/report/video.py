@@ -13,9 +13,9 @@ matplotlib.use("Agg")
 from matplotlib import pyplot as plt  # noqa: E402
 from matplotlib.ticker import MaxNLocator  # noqa: E402
 
-from fusion3d.geometry.camera import backproject
-from fusion3d.viz.ply import write_ply
-from fusion3d.viz.render import cloud_image
+from fusion3d.report.figures import cloud_image
+from fusion3d.utils.camera import backproject
+from fusion3d.utils.ply import write_ply
 
 
 class Video:
@@ -270,7 +270,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", type=Path, default=Path("data/demo-sequence"))
     parser.add_argument("--predictions", type=Path, default=Path("outputs/video-sequence"))
-    parser.add_argument("--metrics", type=Path, default=Path("docs/results-source.json"))
+    parser.add_argument("--metrics", type=Path, default=Path("report/results-source.json"))
     parser.add_argument("--output", type=Path, default=Path("outputs/video-final"))
     parser.add_argument(
         "--part", choices=("all", "sequence", "orbit", "metrics", "join"), default="all"

@@ -9,8 +9,8 @@ import numpy as np
 matplotlib.use("Agg")
 from matplotlib import pyplot as plt  # noqa: E402
 
-from fusion3d.geometry.camera import backproject, camera_matrix
-from fusion3d.viz.ply import read_ply, write_ply
+from fusion3d.utils.camera import backproject, camera_matrix
+from fusion3d.utils.ply import read_ply, write_ply
 
 
 def save_depth(path, depth, *, vmax=80, title="Depth (m)", mask=None):
@@ -126,7 +126,9 @@ def save_views(path, points, colors, *, max_points=100000):
     high = np.max(points * (1, 1, -1), axis=0)
     perspective.set_box_aspect(np.maximum((high - low)[[0, 2, 1]], 0.01))
     perspective.set(
-        xlabel="X right (m)", ylabel="Z forward (m)", zlabel="-Y up (m)",
+        xlabel="X right (m)",
+        ylabel="Z forward (m)",
+        zlabel="-Y up (m)",
         title="Full cloud: equal metric scale",
     )
     perspective.view_init(elev=8, azim=-95)
@@ -200,23 +202,6 @@ def export_scene(
             )
         timing["views"] = time.perf_counter() - started
     return int(mask.sum())
-
-
-def view_scene(run, interactive=False):
-    run = Path(run)
-    points, colors = read_ply(run / "cloud.ply")
-    save_views(run / "views.png", points, colors)
-    if interactive:
-        try:
-            import open3d as o3d
-        except ImportError as error:
-            raise ValueError(
-                "Interactive viewing requires the viewer extra: uv sync --extra viewer"
-            ) from error
-        cloud = o3d.geometry.PointCloud()
-        cloud.points = o3d.utility.Vector3dVector(points.astype(float))
-        cloud.colors = o3d.utility.Vector3dVector(colors.astype(float) / 255)
-        o3d.visualization.draw_geometries([cloud])
 
 
 def save_training_plot(csv_path, output):

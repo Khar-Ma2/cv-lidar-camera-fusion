@@ -19,10 +19,7 @@ dependencies = [
 ]
 
 [project.scripts]
-fusion3d = "fusion3d.demo:main"
-
-[project.optional-dependencies]
-viewer = ["open3d>=0.19"]  # інтерактивний перегляд хмари точок; не потрібен для навчання й тестів
+fusion3d = "fusion3d.inference.demo:main"
 
 [dependency-groups]
 dev = [

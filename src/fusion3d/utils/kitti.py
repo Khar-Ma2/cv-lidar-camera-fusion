@@ -5,7 +5,7 @@ from pathlib import Path
 
 import numpy as np
 
-from fusion3d.geometry.camera import camera_matrix, project, rasterize, transformed_intrinsics
+from fusion3d.utils.camera import camera_matrix, project, rasterize, transformed_intrinsics
 
 
 def read_calibration(path):

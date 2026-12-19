@@ -14,8 +14,8 @@ import numpy as np
 from PIL import Image
 
 from fusion3d.data.dataset import load_manifest
-from fusion3d.data.prepare import sha256, write_json
 from fusion3d.data.sources import HttpArchive
+from fusion3d.utils.files import sha256, write_json
 
 
 def choose_frames(names, excluded, count, per_drive, *, max_drives=20, min_frames=250):

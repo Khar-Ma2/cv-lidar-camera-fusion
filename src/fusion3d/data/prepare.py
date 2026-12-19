@@ -1,6 +1,5 @@
 """Convert external data to portable per-frame arrays and a versioned manifest."""
 
-import hashlib
 import json
 import re
 from pathlib import Path
@@ -8,21 +7,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-
-def sha256(path):
-    digest = hashlib.sha256()
-    with Path(path).open("rb") as stream:
-        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
-def write_json(path, value):
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_suffix(path.suffix + ".tmp")
-    temporary.write_text(json.dumps(value, indent=2, ensure_ascii=False) + "\n")
-    temporary.replace(path)
+from fusion3d.utils.files import sha256, write_json
 
 
 def import_real(index_path, destination):

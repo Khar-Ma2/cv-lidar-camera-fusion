@@ -12,8 +12,8 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from fusion3d.data.prepare import sha256, write_json
 from fusion3d.data.sources import HttpRangeReader
+from fusion3d.utils.files import sha256, write_json
 
 
 def main():

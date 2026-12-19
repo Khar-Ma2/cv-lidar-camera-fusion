@@ -9,13 +9,12 @@ import torch
 from torch.utils.data import DataLoader
 from tqdm import tqdm
 
-from fusion3d.data.dataset import DepthDataset
-from fusion3d.data.prepare import sha256, write_json
-from fusion3d.data.sampler import SparseSampler
-from fusion3d.models.multiscale import build_model
-from fusion3d.storage import CheckpointStore
+from fusion3d.data.dataset import make_dataset
+from fusion3d.evaluation.metrics import DepthMetrics, masked_l1
+from fusion3d.model import DepthCompletion
+from fusion3d.report.figures import save_training_plot
+from fusion3d.training.checkpoint import model_state
 from fusion3d.training.initialization import initialize_from_checkpoint
-from fusion3d.training.metrics import DepthMetrics, masked_l1
 from fusion3d.training.runtime import (
     StopFlag,
     code_digest,
@@ -26,29 +25,9 @@ from fusion3d.training.runtime import (
     save_checkpoint,
     seed_everything,
 )
-from fusion3d.viz.render import save_training_plot
-
-
-def make_dataset(config, split):
-    return DepthDataset(
-        config.manifest,
-        split,
-        seed=config.seed,
-        crop=config.crop if split == "fit" else None,
-        augment=split == "fit",
-        sampler=SparseSampler(config.sampler_mode, config.sampler_rows, config.sampler_probability),
-    )
-
-
-def move_batch(batch, device):
-    return {
-        key: value.to(device, non_blocking=True) if isinstance(value, torch.Tensor) else value
-        for key, value in batch.items()
-    }
-
-
-def predict(model, batch):
-    return model(batch["image"], batch["sparse"], batch["mask_in"])
+from fusion3d.training.storage import CheckpointStore
+from fusion3d.utils.files import sha256, write_json
+from fusion3d.utils.tensors import move_batch
 
 
 @torch.inference_mode()
@@ -57,7 +36,7 @@ def evaluate(model, loader, device):
     held, all_valid = DepthMetrics(), DepthMetrics()
     for batch in loader:
         batch = move_batch(batch, device)
-        output = predict(model, batch)
+        output = model(batch["image"], batch["sparse"], batch["mask_in"])
         held.update(output, batch["target"], batch["held"])
         all_valid.update(output, batch["target"], batch["mask_t"])
     return {"held": held.result(), "all": all_valid.result()}
@@ -72,7 +51,7 @@ def _train(config, variant, resume, stop, checkpoint_store=None):
     preflight(config)
     device = torch.device("cuda")
     seed_everything(config.seed, config.threads)
-    model = build_model(variant, config.architecture, train_backbone=config.train_backbone).to(
+    model = DepthCompletion(use_rgb=variant == "m0", train_backbone=config.train_backbone).to(
         device
     )
     initialization = None
@@ -98,7 +77,6 @@ def _train(config, variant, resume, stop, checkpoint_store=None):
     identity = {
         "config_sha256": config.fingerprint(),
         "code_sha256": code_digest(),
-        "evidence_sha256": sha256(config.evidence) if config.evidence else None,
         "manifest_sha256": sha256(config.manifest),
         "variant": variant,
     }
@@ -112,7 +90,7 @@ def _train(config, variant, resume, stop, checkpoint_store=None):
             raise ValueError("Resume configuration, variant or dataset differs")
         if Path(resume).resolve().parent != run.resolve():
             raise ValueError("Resume checkpoint must belong to the configured output run")
-        model.load_state_dict(checkpoint["model"])
+        model.load_state_dict(model_state(checkpoint["model"]))
         optimizer.load_state_dict(checkpoint["optimizer"])
         scheduler.load_state_dict(checkpoint["scheduler"])
         start_epoch, start_batch = checkpoint["epoch"], checkpoint["next_batch"]
@@ -129,8 +107,6 @@ def _train(config, variant, resume, stop, checkpoint_store=None):
         write_json(run / "manifest.json", json.loads(Path(config.manifest).read_text()))
         if initialization is not None:
             write_json(run / "initialization.json", initialization)
-        if config.evidence:
-            write_json(run / "evidence.json", json.loads(Path(config.evidence).read_text()))
     started = time.monotonic()
     epoch, next_batch = start_epoch, start_batch
     total_loss, total_pixels = saved_loss, saved_pixels
@@ -194,7 +170,7 @@ def _train(config, variant, resume, stop, checkpoint_store=None):
                 return
             batch = move_batch(batch, device)
             optimizer.zero_grad(set_to_none=True)
-            output = predict(model, batch)
+            output = model(batch["image"], batch["sparse"], batch["mask_in"])
             loss = masked_l1(output, batch["target"], batch["mask_t"])
             loss.backward()
             optimizer.step()

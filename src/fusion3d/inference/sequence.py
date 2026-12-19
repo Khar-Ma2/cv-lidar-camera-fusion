@@ -8,18 +8,14 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from fusion3d.data.prepare import sha256, write_json
-from fusion3d.training.evaluation import load_model
+from fusion3d.inference.runtime import prepare_device, synchronize
+from fusion3d.training.checkpoint import load_model
+from fusion3d.utils.files import sha256, write_json
 
 
 @torch.inference_mode()
 def run(args):
-    torch.set_num_threads(4)
-    device = torch.device(args.device)
-    if device.type == "cuda" and not torch.cuda.is_available():
-        raise ValueError("CUDA недоступна")
-    torch.backends.cudnn.allow_tf32 = False
-    torch.backends.cuda.matmul.allow_tf32 = False
+    device = prepare_device(args.device)
     if args.output.exists() and any(args.output.iterdir()):
         raise ValueError("Каталог результатів має бути порожнім")
     args.output.mkdir(parents=True, exist_ok=True)
@@ -50,12 +46,10 @@ def run(args):
         if index == 0:
             for _ in range(2):
                 model(*inputs)
-        if device.type == "cuda":
-            torch.cuda.synchronize(device)
+        synchronize(device)
         tick = time.perf_counter()
         prediction = model(*inputs)
-        if device.type == "cuda":
-            torch.cuda.synchronize(device)
+        synchronize(device)
         elapsed = time.perf_counter() - tick
         depth = prediction[0, 0].cpu().numpy() * 80
         if not np.isfinite(depth).all() or np.any(depth < 0):

@@ -3,9 +3,9 @@
 import argparse
 from pathlib import Path
 
-from fusion3d.config import load_config
-from fusion3d.storage import load_store
+from fusion3d.training.config import load_config
 from fusion3d.training.engine import train
+from fusion3d.training.storage import load_store
 
 
 def main():

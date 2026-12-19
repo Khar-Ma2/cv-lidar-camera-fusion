@@ -1,6 +1,5 @@
 manifest = "data/prepared-kitti-large/manifest.json"
 output = "checkpoints/kitti-large-finetune"
-architecture = "sparse_residual"
 init_checkpoint = "checkpoints/kitti-sparse-residual/m1/best.pt"
 init_manifest = "data/prepared-kitti/manifest.json"
 train_backbone = true
@@ -13,4 +12,3 @@ min_learning_rate = 0.000003
 workers = 2
 threads = 4
 max_hours = 4.0
-development = true

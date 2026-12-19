@@ -4,8 +4,8 @@ from pathlib import Path
 
 import numpy as np
 
-from fusion3d.data.prepare import write_json
-from fusion3d.viz.render import export_scene
+from fusion3d.report.figures import export_scene
+from fusion3d.utils.files import write_json
 
 
 def write_scene(

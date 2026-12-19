@@ -39,27 +39,27 @@ run = "mise run demo --help"
 
 [tasks.prepare]
 description = "Підготувати KITTI з конфігурації джерел"
-run = "uv run --frozen python -m fusion3d.prepare"
+run = "uv run --frozen python -m fusion3d.data"
 
 [tasks.train]
 description = "Навчання тільки на віддаленому GPU; не запускати на лептопі"
-run = "uv run --frozen python -m fusion3d.train"
+run = "uv run --frozen python -m fusion3d.training"
 
 [tasks.evaluate]
-description = "Порівняти B1/B2/M0/M1 на повному dev/test"
-run = "uv run --frozen python -m fusion3d.evaluate"
+description = "Порівняти CNN та інтерполяцію на dev/test"
+run = "uv run --frozen python -m fusion3d.evaluation"
 
 [tasks.math]
 description = "Перевірити формули через SymPy, NumPy і CPU forward без навчання"
-run = "uv run --frozen python scripts/check_math.py"
+run = "uv run --frozen python -m fusion3d.report.math"
 
 [tasks.test]
 description = "Перевірки даних, геометрії й експорту без навчання"
-run = "uv run --frozen pytest -q tests/test_demo.py tests/test_geometry.py tests/test_model_metrics.py -m 'not gpu'"
+run = "uv run --frozen pytest -q tests/test_demo.py tests/test_geometry.py tests/test_model_metrics.py tests/test_benchmark.py -m 'not gpu'"
 
 [tasks.report]
 description = "Зібрати PDF-звіт через Typst"
-run = ["mkdir -p outputs", "typst compile --ignore-system-fonts --font-path docs/fonts --root . docs/report.typ outputs/report.pdf"]
+run = ["mkdir -p outputs", "typst compile --ignore-system-fonts --font-path report/fonts --root . report/report.typ outputs/report.pdf"]
 
 [tasks.sequence]
 description = "Прогноз CNN для послідовних RGB/LiDAR-кадрів без навчання"
@@ -71,7 +71,7 @@ flag "--device <device>" default="cuda" help="Пристрій обчислен�
   choices "cuda" "cpu"
 }
 '''
-run = 'uv run --frozen python -m fusion3d.sequence --input "$usage_input" --checkpoint "$usage_checkpoint" --output "$usage_output" --device "$usage_device"'
+run = 'uv run --frozen python -m fusion3d.inference.sequence --input "$usage_input" --checkpoint "$usage_checkpoint" --output "$usage_output" --device "$usage_device"'
 
 [tasks.prepare-sequence]
 description = "Завантажити сусідні RGB/LiDAR-кадри для відео"
@@ -81,17 +81,17 @@ flag "--count <count>" default="60"
 flag "--config <path>" default="configs/kitti-large-source.toml"
 flag "--bundle <path>" default="outputs/submission"
 '''
-run = 'uv run --frozen python scripts/prepare_demo_sequence.py --output "$usage_output" --count "$usage_count" --config "$usage_config" --bundle "$usage_bundle"'
+run = 'uv run --frozen python -m fusion3d.data.sequence --output "$usage_output" --count "$usage_count" --config "$usage_config" --bundle "$usage_bundle"'
 
 [tasks.video]
 description = "Змонтувати прогноз, оберт хмари та метрики з готовим записом термінала"
 usage = '''
 flag "--input <path>" default="data/demo-sequence"
 flag "--predictions <path>" default="outputs/video-sequence"
-flag "--metrics <path>" default="docs/results-source.json"
+flag "--metrics <path>" default="report/results-source.json"
 flag "--output <path>" default="outputs/video-final"
 flag "--part <part>" default="all" {
   choices "all" "sequence" "orbit" "metrics" "join"
 }
 '''
-run = 'uv run --frozen python scripts/render_demo_video.py --input "$usage_input" --predictions "$usage_predictions" --metrics "$usage_metrics" --output "$usage_output" --part "$usage_part"'
+run = 'uv run --frozen python -m fusion3d.report.video --input "$usage_input" --predictions "$usage_predictions" --metrics "$usage_metrics" --output "$usage_output" --part "$usage_part"'

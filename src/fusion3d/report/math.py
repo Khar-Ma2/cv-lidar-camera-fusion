@@ -8,7 +8,7 @@ import sympy as sp
 import torch
 from torch.nn import functional as F
 
-from fusion3d.models.multiscale import build_model
+from fusion3d.model import DepthCompletion
 
 
 @torch.inference_mode()
@@ -57,7 +57,7 @@ def main():
     truth = np.array([1.0, 5.0, 10.0])
     error = prediction - truth
     torch.set_num_threads(2)
-    model = build_model("m0", "sparse_residual", train_backbone=True).eval()
+    model = DepthCompletion().eval()
     macs = []
     shapes = {}
 
@@ -70,9 +70,9 @@ def main():
     shape_handles = [
         layer.register_forward_hook(record_shape(name))
         for name, layer in (
-            ("encoder3", model.base.encoders["depth"][3]),
-            ("skip2", model.base.fusions[2]),
-            ("decoder2", model.base.decoders[0]),
+            ("encoder3", model.backbone.encoder[3]),
+            ("skip2", model.backbone.projections[2]),
+            ("decoder2", model.backbone.decoder[0]),
         )
     ]
     handles = [
@@ -107,8 +107,8 @@ def main():
         "softmax_sum_checked": True,
         "parameters": parameters,
         "base_shapes": shapes,
-        "base_parameters": sum(p.numel() for p in model.base.parameters()),
-        "corrector_parameters": parameters - sum(p.numel() for p in model.base.parameters()),
+        "base_parameters": sum(p.numel() for p in model.backbone.parameters()),
+        "corrector_parameters": parameters - sum(p.numel() for p in model.backbone.parameters()),
         "conv_layers": len(macs),
         "conv_macs_full": int(np.sum(macs) * 4),
         "conv_gmacs_full": float(np.sum(macs) * 4 / 1e9),
@@ -121,7 +121,7 @@ def main():
         },
         "training_executed": False,
     }
-    source = Path("docs/results-source.json")
+    source = Path("report/results-source.json")
     if source.exists():
         data = json.loads(source.read_text())
         metrics = data["test"]
@@ -131,7 +131,7 @@ def main():
         result["m0_vs_b2_percent"] = float(
             (1 - np.float64(metrics["M0"]["mae_m"]) / metrics["B2"]["mae_m"]) * 100
         )
-    output = Path("docs/math_checks.json")
+    output = Path("report/math_checks.json")
     output.parent.mkdir(exist_ok=True)
     output.write_text(json.dumps(result, ensure_ascii=False, indent=2))
     print(json.dumps(result, ensure_ascii=False, indent=2))

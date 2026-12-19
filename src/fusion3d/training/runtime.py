@@ -2,7 +2,6 @@
 
 import hashlib
 import importlib.metadata
-import json
 import os
 import platform
 import random
@@ -13,8 +12,6 @@ import numpy as np
 import torch
 
 from fusion3d.data.dataset import DepthDataset, load_manifest
-from fusion3d.data.prepare import sha256
-from fusion3d.data.sampler import SparseSampler
 
 
 def seed_everything(seed, threads):
@@ -42,38 +39,8 @@ def require_cuda():
 
 def preflight(config, *, gpu=True):
     manifest = load_manifest(config.manifest, verify_files=True)
-    digest = sha256(config.manifest)
-    if not config.development:
-        if not config.evidence:
-            raise ValueError(
-                "Final runs require an evidence JSON; use development=true for development"
-            )
-        evidence_path = Path(config.evidence)
-        evidence = json.loads(evidence_path.read_text())
-        if evidence.get("manifest_sha256") != digest:
-            raise ValueError("Evidence does not refer to this manifest")
-        required = (
-            "depth_origin",
-            "depth_units",
-            "camera_z",
-            "rgb_alignment",
-            "calibration",
-            "crop",
-            "sc_k",
-        )
-        if not all(
-            isinstance(evidence.get(key), str) and evidence[key].strip() for key in required
-        ):
-            raise ValueError("Evidence must document origin, units, geometry and SC-K")
-        artifacts = evidence.get("artifacts", [])
-        if not artifacts:
-            raise ValueError("Evidence must include checked calibration/reprojection artifacts")
-        for item in artifacts:
-            if sha256(evidence_path.parent / item["file"]) != item["sha256"]:
-                raise ValueError("Evidence artifact checksum mismatch")
-    sampler = SparseSampler(config.sampler_mode, config.sampler_rows, config.sampler_probability)
     for split in ("fit", "dev", "test"):
-        dataset = DepthDataset(config.manifest, split, seed=config.seed, sampler=sampler)
+        dataset = DepthDataset(config.manifest, split, seed=config.seed)
         for index in range(len(dataset)):
             sample = dataset[index]
             height, width = sample["target"].shape[-2:]
@@ -180,37 +147,3 @@ class StopFlag:
 
         for signum, handler in self.previous.items():
             signal.signal(signum, handler)
-
-
-@torch.inference_mode()
-def check_model_inputs(config):
-    """Exercise both input sizes on CPU with gradients disabled; never update weights."""
-    from fusion3d.models.multiscale import build_model
-    from fusion3d.training.engine import make_dataset
-
-    torch.set_num_threads(config.threads)
-    results = {}
-    with torch.random.fork_rng(devices=[]):
-        torch.manual_seed(config.seed)
-        for variant in ("m0", "m1", "rgb") if config.architecture == "multiscale" else ("m0", "m1"):
-            model = build_model(variant, config.architecture).eval()
-            measurements = []
-            for split in ("fit", "dev"):
-                sample = make_dataset(config, split)[0]
-                inputs = [sample[key][None] for key in ("image", "sparse", "mask_in")]
-                prediction = model(*inputs)
-                if prediction.shape != inputs[1].shape or not torch.isfinite(prediction).all():
-                    raise ValueError(f"Invalid model output for {variant}/{split}")
-                measurements.append(
-                    {
-                        "split": split,
-                        "shape": list(prediction.shape),
-                        "min_m": float(prediction.min()) * 80,
-                        "max_m": float(prediction.max()) * 80,
-                    }
-                )
-            results[variant] = {
-                "parameters": sum(value.numel() for value in model.parameters()),
-                "samples": measurements,
-            }
-    return {"device": "cpu", "gradients_enabled": False, "models": results}

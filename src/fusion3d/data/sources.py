@@ -7,7 +7,7 @@ import urllib.request
 from pathlib import Path
 from typing import Protocol
 
-from fusion3d.data.prepare import sha256, write_json
+from fusion3d.utils.files import sha256, write_json
 
 
 class ArchiveSource(Protocol):
