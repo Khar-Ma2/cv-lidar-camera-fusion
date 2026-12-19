@@ -22,7 +22,7 @@ INSTRUCTIONS = r"""# Комплект залікового проєкту
 - `weights/` — фінальні M0/M1 best checkpoint з перевіреними SHA-256.
 - `results/` — числові докази оцінювання, перевірки геометрії та 3D-експорти.
 - `demo-output/` — результати саме того запуску, що показаний у відео.
-- `recording/` — оригінальний WebM, журнал inference, дії та знімки інтерфейсу.
+- `recording/` — запис вікна термінала, журнал inference та опис сегментів відео.
 
 ## Запуск програми
 
@@ -33,27 +33,27 @@ INSTRUCTIONS = r"""# Комплект залікового проєкту
 ```bash
 cd code
 uv sync --frozen
-uv run python scripts/serve_demo.py --bundle ..
+uv run python scripts/run_submission_demo.py --bundle ..
 ```
 
-Відкрити http://127.0.0.1:8765 у браузері. Натиснути «Обробити три кадри».
-Після обробки доступні карти глибини, вибір M0/M1/еталона, три кадри,
-обертання хмар точок і таблиця раніше обчислених test-метрик.
-Початкове встановлення залежностей потребує мережі; подальша демонстрація
+Команда обробляє три кадри обома моделями, друкує перебіг і записує результати
+у `demo-output/latest/`. `--output` задає інший каталог. Відкрити `panel.png`
+звичайним переглядачем зображень; `views.png` показує геометричні види,
+`cloud.ply` можна відкрити переглядачем PLY. Власного UI та сервера немає.
+Початкове встановлення залежностей потребує мережі; подальший запуск
 працює з локальними даними й вагами, без авторизації, Colab та GPU.
-Ctrl+C у терміналі зупиняє сервер. Запуск навчання не потрібний.
+Навчання не запускається. Демонстрація має статус попереднього 3D-перегляду.
 
-Без браузера, з каталогу `code/`:
+Для перевірки математичних виведень, з каталогу `code/`:
 
 ```bash
-uv run python scripts/run_submission_demo.py --bundle .. --output ../demo-output/manual
 uv run python scripts/check_report_math.py
 ```
 
 Остання команда перевіряє формули без навчання й записує
 `code/outputs/report-evidence/math-checks.json`; первісні перевірки є у
 `report/evidence/math-checks.json`. Результати нових запусків не змінюють
-відео чи зафіксовані метрики, але сервер оновлює `recording/inference.log`.
+відео чи зафіксовані метрики. Для збереження stdout можна використати `tee`.
 
 ## Відтворення PDF та відео
 
@@ -69,15 +69,11 @@ typst compile --ignore-system-fonts --font-path report/fonts --root . \
 `code/scripts/build_typst_report.py` і pypandoc_binary з `requirements-submission.txt`.
 Інструкція відтворення авторського середовища — `report/authoring/README.md`.
 
-Для нового відео встановити окремі інструменти, не змінюючи основний lockfile:
-
-```bash
-cd code
-uv pip install --python .venv/bin/python -r requirements-submission.txt
-.venv/bin/python -m playwright install chromium
-# Сервер має бути запущений в іншому терміналі; також потрібен ffmpeg.
-.venv/bin/python scripts/record_submission_demo.py --output ..
-```
+Відео містить захоплення справжнього вікна термінала під час запуску програми,
+після чого показує PNG, збережені цим самим запуском. Журнал, команда та перелік
+вихідних зображень є у `recording/recording.json` і `recording/inference.log`.
+Для нового запису можна використати звичайний засіб запису екрана; додаткова
+бібліотека для відео не потрібна для роботи програми.
 
 ## Межі демонстрації та висновку
 
@@ -147,6 +143,8 @@ def main():
     args = parser.parse_args()
     bundle = args.bundle.resolve()
     code = bundle / "code"
+    if code.exists():
+        shutil.rmtree(code)
     files = subprocess.check_output(
         ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], text=True
     ).split("\0")
