@@ -30,10 +30,6 @@ set -- --bundle "${usage_bundle:?}" --frames "${usage_frames:?}" \
 exec uv run --frozen python -m fusion3d "$@"
 '''
 
-[tasks.demo-help]
-description = "Прапори запуску моделі"
-run = "mise run demo --help"
-
 [tasks.prepare]
 description = "Підготувати KITTI з конфігурації джерел"
 run = "uv run --frozen python -m fusion3d.data"
@@ -49,10 +45,6 @@ run = "uv run --frozen python -m fusion3d.evaluation"
 [tasks.math]
 description = "Перевірити формули через SymPy, NumPy і CPU forward без навчання"
 run = "uv run --frozen python -m fusion3d.report.math"
-
-[tasks.test]
-description = "Перевірки даних, геометрії й експорту без навчання"
-run = "uv run --frozen pytest -q tests/test_demo.py tests/test_geometry.py tests/test_model_metrics.py tests/test_benchmark.py -m 'not gpu'"
 
 [tasks.report]
 description = "Зібрати PDF-звіт через Typst"

@@ -1,4 +1,4 @@
-"""Interpolation baselines with explicit handling of degenerate samples."""
+"""Базова інтерполяція з обробкою виродженого розташування вимірів."""
 
 import numpy as np
 from scipy.interpolate import LinearNDInterpolator
@@ -7,6 +7,13 @@ from scipy.spatial import QhullError
 
 
 def interpolate(sparse, linear=False):
+    """Заповнити розріджену карту sparse інтерполяцією SciPy.
+
+    За linear=False використовує найближчий вимір (B1), інакше – лінійну
+    інтерполяцію (B2) з найближчим виміром поза її областю. Повертає
+    (щільна карта, ознака повного відкату до B1). Масштаб глибини зберігається;
+    за відсутності вимірів піднімає ValueError.
+    """
     valid = sparse > 0
     if not valid.any():
         raise ValueError("Interpolation requires at least one sparse measurement")

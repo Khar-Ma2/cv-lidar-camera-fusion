@@ -93,7 +93,6 @@ M0 має test MAE 0.254265 м, B2 – 0.342415 м на 251 кадрі. Це о�
 ```bash
 mise run math
 mise run report
-mise run test
 mise run prepare-sequence
 mise run sequence --device cuda --output outputs/video-sequence
 mise run video
@@ -101,7 +100,8 @@ mise run video
 
 `math` перевіряє формули, кількість параметрів і форми тензорів без навчання.
 `report` компілює `report/report.typ` у `outputs/report.pdf` (потрібен Typst).
-Матеріали звіту й тести зберігаються локально, поза Git, і входять до комплекту для здачі.
+Матеріали звіту зберігаються локально, поза Git, і входять до комплекту для здачі.
+Тести розробки до комплекту не включені.
 
 `sequence` обробляє сусідні кадри незалежно; приймає `--input`, `--checkpoint`, `--output`, `--device`.
 `video` рендерить послідовність, оберт хмари та метрики з готових прогнозів.

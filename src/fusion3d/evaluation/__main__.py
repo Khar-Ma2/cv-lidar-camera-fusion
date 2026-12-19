@@ -1,4 +1,4 @@
-"""Compare interpolation and RGB+LiDAR on a complete dataset split."""
+"""Оцінювання інтерполяції та RGB+LiDAR CNN на повній частині набору."""
 
 import argparse
 
@@ -6,6 +6,7 @@ from fusion3d.evaluation.benchmark import compare
 
 
 def main():
+    """Прочитати CLI оцінювання та порівняти готову CNN з інтерполяцією на dev/test."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--m0", default="outputs/submission/weights/m0-best.pt", help="M0 checkpoint"

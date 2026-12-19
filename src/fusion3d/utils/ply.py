@@ -1,4 +1,4 @@
-"""Binary little-endian PLY with float32 XYZ and uint8 RGB, without optional libraries."""
+"""Бінарний PLY: little-endian XYZ float32 і RGB uint8."""
 
 from pathlib import Path
 
@@ -19,6 +19,7 @@ PROPERTIES = [
 
 
 def write_ply(path, points, colors):
+    """Записати XYZ points [N,3] і RGB colors uint8 [N,3] у бінарний PLY."""
     points, colors = np.asarray(points), np.asarray(colors)
     if points.ndim != 2 or points.shape[1] != 3 or colors.shape != points.shape:
         raise ValueError("PLY points and colours must both have shape [N,3]")
@@ -47,6 +48,7 @@ def write_ply(path, points, colors):
 
 
 def read_ply(path):
+    """Прочитати PLY зі схемою XYZ float32 і RGB uint8; перевірити заголовок та довжину файлу."""
     with Path(path).open("rb") as stream:
         lines = []
         for _ in range(32):

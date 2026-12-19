@@ -1,4 +1,4 @@
-"""Run saved CNN weights on selected KITTI frames and export their predictions."""
+"""Прогноз готової CNN для вибраних кадрів KITTI та експорт результатів."""
 
 import argparse
 import json
@@ -22,6 +22,7 @@ from fusion3d.utils.files import sha256, write_json
 
 
 def parser():
+    """Створити CLI-парсер шляхів, кадрів, пристрою, форматів експорту та замірів часу."""
     result = argparse.ArgumentParser(description=__doc__)
     result.add_argument("--bundle", type=Path, default=Path("outputs/submission"))
     result.add_argument(
@@ -40,6 +41,12 @@ def parser():
 
 
 def select_frames(available, requested):
+    """Вибрати ID із available за рядком requested.
+
+    Приймає all або список повних ID чи номерів кадрів через кому.
+    Повертає список ID у заданому порядку; відхиляє невідомі,
+    неоднозначні та повторні кадри.
+    """
     if requested == "all":
         return available
     selected = []
@@ -58,6 +65,14 @@ def select_frames(available, requested):
 
 @torch.inference_mode()
 def run(args):
+    """Виконати консольну демонстрацію з параметрами argparse у args.
+
+    Перевіряє комплект, хеші даних і ваг, виконує прогрів та прямі проходи
+    готової CNN, експортує вибрані формати. Час CNN вимірюється окремо
+    від експорту з синхронізацією CUDA. Записує summary.json у новий
+    каталог і за --show відкриває рисунок стандартним переглядачем.
+    Повертає словник підсумку з метаданими, шляхами й замірами часу.
+    """
     if args.threads < 1 or args.repeat < 1 or args.warmup < 0:
         raise ValueError("threads/repeat мають бути додатними, warmup – невід’ємним")
     device = prepare_device(args.device, args.threads)
@@ -183,6 +198,7 @@ def run(args):
 
 
 def main():
+    """Розібрати CLI та виконати демонстрацію, повідомивши користувачу про помилки."""
     arguments = parser()
     try:
         run(arguments.parse_args())

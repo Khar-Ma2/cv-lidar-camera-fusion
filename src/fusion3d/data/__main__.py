@@ -1,4 +1,4 @@
-"""Prepare KITTI data using archive URLs from a separate configuration."""
+"""Підготовка KITTI за окремою конфігурацією джерел."""
 
 import argparse
 
@@ -7,6 +7,7 @@ from fusion3d.data.kitti_selection import prepare_from_config
 
 
 def main():
+    """Прочитати --selection і --config та запустити відповідний спосіб підготовки KITTI."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--selection", action="store_true", help="Prepare the reference selection first"

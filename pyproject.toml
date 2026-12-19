@@ -23,7 +23,6 @@ fusion3d = "fusion3d.inference.demo:main"
 
 [dependency-groups]
 dev = [
-    "pytest",
     "ruff",
 ]
 
@@ -48,9 +47,3 @@ target-version = "py313"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
-
-[tool.pytest.ini_options]
-testpaths = ["tests"]
-markers = [
-    "gpu: Remote CUDA-only checks involving gradients or optimizer steps; never run on the laptop",
-]

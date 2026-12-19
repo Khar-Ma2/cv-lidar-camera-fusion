@@ -1,4 +1,4 @@
-"""Warm start the final model while preserving the dev/test split."""
+"""Початкові ваги для донавчання зі збереженням dev/test-розбиття."""
 
 import torch
 
@@ -10,6 +10,13 @@ from fusion3d.utils.files import sha256
 def initialize_from_checkpoint(
     model, path, manifest_sha256, *, transfer_manifest="", target_manifest=None
 ):
+    """Завантажити початкові ваги RGB+LiDAR без стану оптимізатора.
+
+    path задає checkpoint, manifest_sha256 – поточний набір. Якщо набір
+    розширено, transfer_manifest і target_manifest мають підтвердити
+    незмінність усіх dev/test-записів. Завантажує лише ваги та повертає
+    метадані їх походження; оновлення параметрів не виконується.
+    """
     saved = torch.load(path, map_location="cpu", weights_only=False)
     identity = saved["identity"]
     if saved["config"].get("architecture", "sparse_residual") != "sparse_residual":
@@ -21,6 +28,7 @@ def initialize_from_checkpoint(
             raise ValueError("Target manifest differs")
 
         def held(path):
+            """Вибрати dev/test-записи manifest за ID для точного зіставлення розбиття."""
             return {
                 row["id"]: row for row in load_manifest(path)["frames"] if row["split"] != "fit"
             }

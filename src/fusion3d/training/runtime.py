@@ -1,4 +1,4 @@
-"""Run metadata, checkpoint I/O and device checks."""
+"""Метадані запуску, стани генераторів, checkpoint і перевірка пристрою."""
 
 import hashlib
 import importlib.metadata
@@ -15,6 +15,7 @@ from fusion3d.data.dataset import DepthDataset, load_manifest
 
 
 def seed_everything(seed, threads):
+    """Задати seed Python/NumPy/PyTorch, число CPU-потоків і режим відтворюваності згорток."""
     random.seed(seed)
     np.random.seed(seed)
     torch.manual_seed(seed)
@@ -26,10 +27,11 @@ def seed_everything(seed, threads):
 
 
 def require_cuda():
+    """Перевірити доступність CUDA прямим проходом згортки та повернути GPU-пристрій."""
     if not torch.cuda.is_available():
         raise RuntimeError("Training requires a CUDA GPU; CPU training is disabled")
     device = torch.device("cuda")
-    # Execute a convolution to detect incompatible wheels/drivers before creating a run.
+    # Прямий прохід згортки виявляє несумісність PyTorch і драйвера до створення запуску.
     with torch.inference_mode():
         layer = torch.nn.Conv2d(1, 1, 3).to(device)
         layer(torch.ones(1, 1, 8, 8, device=device))
@@ -38,6 +40,12 @@ def require_cuda():
 
 
 def preflight(config, *, gpu=True):
+    """Перевірити дані до створення навчального запуску.
+
+    Звіряє хеші, читає кадри всіх частин, перевіряє форми, crop і маски.
+    За gpu=True також перевіряє CUDA; повертає manifest. Градієнтів
+    та кроків оптимізатора ця перевірка не виконує.
+    """
     manifest = load_manifest(config.manifest, verify_files=True)
     for split in ("fit", "dev", "test"):
         dataset = DepthDataset(config.manifest, split, seed=config.seed)
@@ -58,6 +66,7 @@ def preflight(config, *, gpu=True):
 
 
 def code_digest():
+    """Повернути SHA-256 імен і вмісту Python-модулів fusion3d у стабільному порядку."""
     root = Path(__file__).resolve().parents[1]
     digest = hashlib.sha256()
     for path in sorted(root.rglob("*.py")):
@@ -67,6 +76,7 @@ def code_digest():
 
 
 def environment():
+    """Зібрати версії бібліотек, Git-ревізію, пристрій і налаштування для журналу запуску."""
     try:
         revision = subprocess.check_output(
             ["git", "rev-parse", "HEAD"], stderr=subprocess.DEVNULL, text=True
@@ -102,6 +112,7 @@ def environment():
 
 
 def rng_state():
+    """Зберегти стани генераторів Python, NumPy, PyTorch і доступних CUDA-пристроїв."""
     return {
         "python": random.getstate(),
         "numpy": np.random.get_state(),
@@ -111,6 +122,7 @@ def rng_state():
 
 
 def restore_rng(state):
+    """Відновити генератори випадкових чисел зі словника rng_state після переривання."""
     random.setstate(state["python"])
     np.random.set_state(state["numpy"])
     torch.set_rng_state(state["torch"].cpu())
@@ -119,6 +131,7 @@ def restore_rng(state):
 
 
 def save_checkpoint(path, payload):
+    """Записати payload через тимчасовий файл і атомарно замінити checkpoint за path."""
     path = Path(path)
     temporary = path.with_suffix(".tmp")
     torch.save(payload, temporary)
@@ -126,16 +139,19 @@ def save_checkpoint(path, payload):
 
 
 class StopFlag:
-    """Defer SIGTERM/SIGINT until the current optimizer step is complete."""
+    """Відкласти зупинку за SIGINT/SIGTERM до безпечного місця навчального циклу."""
 
     def __init__(self):
+        """Створити прапорець запиту зупинки й сховище попередніх обробників сигналів."""
         self.requested = False
         self.previous = {}
 
     def __enter__(self):
+        """Установити обробники SIGINT/SIGTERM, що лише піднімають прапорець requested."""
         import signal
 
         def request_stop(signum, frame):
+            """Позначити запит зупинки без переривання поточного кроку оптимізатора."""
             self.requested = True
 
         for signum in (signal.SIGTERM, signal.SIGINT):
@@ -143,6 +159,7 @@ class StopFlag:
         return self
 
     def __exit__(self, *exc):
+        """Повернути попередні обробники сигналів після виходу з контексту."""
         import signal
 
         for signum, handler in self.previous.items():

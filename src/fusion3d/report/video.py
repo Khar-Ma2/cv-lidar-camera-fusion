@@ -1,4 +1,4 @@
-"""Render real sequence predictions, a rotating point cloud and saved evaluation metrics."""
+"""Відео з прогнозів послідовності, оберту 3D-хмари та збережених метрик."""
 
 import argparse
 import hashlib
@@ -19,7 +19,10 @@ from fusion3d.utils.ply import write_ply
 
 
 class Video:
+    """Потокове кодування кадрів Matplotlib у H.264 через FFmpeg."""
+
     def __init__(self, path):
+        """Відкрити FFmpeg для запису path: RGB 1440×900, 24 кадри/с, без аудіо."""
         self.process = subprocess.Popen(
             [
                 "ffmpeg",
@@ -51,18 +54,23 @@ class Video:
         )
 
     def frame(self, figure, repeats=1):
+        """Передати растровий вміст figure у FFmpeg repeats разів для заданої тривалості кадру."""
         figure.canvas.draw()
         pixels = np.asarray(figure.canvas.buffer_rgba())[:, :, :3].tobytes()
         for _ in range(repeats):
             self.process.stdin.write(pixels)
 
     def close(self):
+        """Закрити потік кадрів і дочекатися FFmpeg; за помилки кодування підняти RuntimeError."""
         self.process.stdin.close()
         if self.process.wait() != 0:
             raise RuntimeError("Video encoding failed")
 
 
 def sequence_clip(args, spec):
+    """Створити sequence.mp4 зі справжніх RGB/LiDAR і збережених прогнозів; spec описує сусідні
+    кадри.
+    """
     fig, axes = plt.subplots(2, 2, figsize=(14.4, 9), dpi=100, layout="constrained")
     fig.suptitle(
         "Вхідні дані CNN                         Вихід CNN і його візуалізація", fontsize=20
@@ -115,6 +123,7 @@ def sequence_clip(args, spec):
 
 
 def orbit_clip(args, spec):
+    """Зберегти повну PLY-хмару та orbit.mp4 з обертом її частини до 30 м."""
     record = spec["frames"][-1]
     with np.load(args.input / record["file"]) as data:
         rgb = data["image"]
@@ -171,6 +180,7 @@ def orbit_clip(args, spec):
 
 
 def metrics_clip(args):
+    """Створити metrics.mp4 з анімованими MAE/RMSE та таблицею з готового JSON оцінювання."""
     source = json.loads(args.metrics.read_text())
     methods = ("B1", "B2", "M0")
     fig = plt.figure(figsize=(14.4, 9), dpi=100, layout="constrained")
@@ -259,6 +269,7 @@ def metrics_clip(args):
 
 
 def duration(path):
+    """Отримати тривалість відеофайлу path у секундах через ffprobe."""
     result = subprocess.check_output(
         ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "json", str(path)],
         text=True,
@@ -267,6 +278,9 @@ def duration(path):
 
 
 def main():
+    """Зрендерити вибрані фрагменти CLI або змонтувати їх зі справжнім записом термінала й записати
+    походження.
+    """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", type=Path, default=Path("data/demo-sequence"))
     parser.add_argument("--predictions", type=Path, default=Path("outputs/video-sequence"))

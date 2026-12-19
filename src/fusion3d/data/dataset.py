@@ -1,4 +1,4 @@
-"""Manifest-backed RGB/depth samples shared by CPU and GPU runs."""
+"""RGB, глибини та маски з покадрових NPZ і спільного manifest."""
 
 import hashlib
 import json
@@ -13,6 +13,13 @@ from fusion3d.utils.files import sha256
 
 
 def load_manifest(path, verify_files=False, *, verify_split=None, verify_frame_ids=None):
+    """Прочитати JSON-опис кадрів і перевірити розбиття fit/dev/test.
+
+    Перевіряє унікальність ID, відсутність спільних поїздок між частинами
+    та розташування файлів усередині каталогу manifest. За verify_files
+    звіряє SHA-256; verify_split і verify_frame_ids обмежують перевірку
+    файлів вибраними кадрами. Повертає словник manifest або ValueError.
+    """
     if verify_split not in {None, "fit", "dev", "test"}:
         raise ValueError("Unknown file-verification split")
     selected_ids = None if verify_frame_ids is None else set(verify_frame_ids)
@@ -54,7 +61,15 @@ def load_manifest(path, verify_files=False, *, verify_split=None, verify_frame_i
 
 
 class DepthDataset(Dataset):
+    """Набір суміщених RGB, глибин і масок із підготовлених NPZ-кадрів KITTI."""
+
     def __init__(self, manifest, split, *, seed=0, crop=None, augment=False):
+        """Вибрати split із manifest та налаштувати обробку кадрів.
+
+        crop задає (висоту, ширину) випадкового вирізу; augment вмикає
+        віддзеркалення та зміну яскравості й контрасту. seed разом з epoch
+        та ID кадру визначає відтворювані випадкові перетворення.
+        """
         self.path = Path(manifest).resolve()
         self.manifest = load_manifest(self.path)
         self.frames = [frame for frame in self.manifest["frames"] if frame["split"] == split]
@@ -62,9 +77,18 @@ class DepthDataset(Dataset):
         self.crop, self.augment = crop, augment
 
     def __len__(self):
+        """Повернути кількість кадрів у вибраній частині набору."""
         return len(self.frames)
 
     def __getitem__(self, index):
+        """Завантажити кадр і повернути словник тензорів для DataLoader.
+
+        image має форму [3,H,W] і масштаб 0–1; sparse і target мають форму
+        [1,H,W] та містять метри, поділені на 80. Невалідні глибини зануляються.
+        mask_in позначає виміри LiDAR, mask_t – відомий еталон, held – еталонні
+        пікселі без вхідного виміру. ID зберігається як рядок. Перетворення
+        геометрії застосовуються одночасно до RGB, глибин і масок.
+        """
         frame = self.frames[index]
         identity_seed = int.from_bytes(hashlib.sha256(frame["id"].encode()).digest()[:8], "little")
         rng = np.random.default_rng(np.random.SeedSequence([self.seed, self.epoch, identity_seed]))
@@ -108,6 +132,7 @@ class DepthDataset(Dataset):
             raise ValueError(f"No sparse input: {frame['id']}")
 
         def tensor(array):
+            """Перетворити масив із суцільним розміщенням у пам’яті на тензор PyTorch."""
             return torch.from_numpy(np.ascontiguousarray(array))
 
         return {
@@ -122,6 +147,7 @@ class DepthDataset(Dataset):
 
 
 def make_dataset(config, split):
+    """Створити Dataset за config; вирізи й аугментація застосовуються лише до fit."""
     return DepthDataset(
         config.manifest,
         split,

@@ -1,4 +1,4 @@
-"""Console entry point for the trained depth-completion model."""
+"""Консольна точка входу для готової CNN доповнення глибини."""
 
 from fusion3d.inference.demo import main
 

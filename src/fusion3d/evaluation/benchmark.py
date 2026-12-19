@@ -1,4 +1,4 @@
-"""Compare the CNN and interpolation on the same dev/test pixels."""
+"""Порівняння CNN та інтерполяції на тих самих dev/test-пікселях."""
 
 import time
 from dataclasses import replace
@@ -19,6 +19,12 @@ from fusion3d.utils.tensors import move_batch
 
 
 def compare(m0_path, split, output, manifest=None):
+    """Завантажити M0 та оцінити його разом із B1/B2 на split.
+
+    m0_path – checkpoint; manifest за потреби замінює шлях із checkpoint,
+    але його SHA-256 має збігатися з навчальним. Пристрій вибирається
+    автоматично. Записує результати в output і повертає їхній словник.
+    """
     device = prepare_device("auto")
     m0, config, identity = load_model(m0_path, device)
     models = {"M0": m0}
@@ -31,6 +37,13 @@ def compare(m0_path, split, output, manifest=None):
 
 @torch.inference_mode()
 def evaluate_methods(config, split, output, models, device):
+    """Оцінити передані models та інтерполяцію на всіх кадрах dev або test.
+
+    config задає дані, device – пристрій CNN. Для кожного методу накопичує
+    MAE/RMSE на held і mask_t, метрики за відстанню та час обчислення.
+    Пише metrics.json і рисунки першого кадру в новий output; повертає
+    словник результатів. inference_mode вимикає побудову графа градієнтів.
+    """
     if split not in {"dev", "test"}:
         raise ValueError("Evaluation requires dev or test")
     output = Path(output)

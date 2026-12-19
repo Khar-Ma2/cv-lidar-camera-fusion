@@ -1,4 +1,4 @@
-"""CUDA-only training with deterministic epoch sampling and resumable checkpoints."""
+"""CUDA-навчання з відтворюваною вибіркою епох та відновленням checkpoint."""
 
 import csv
 import json
@@ -32,6 +32,12 @@ from fusion3d.utils.tensors import move_batch
 
 @torch.inference_mode()
 def evaluate(model, loader, device):
+    """Виконати валідацію моделі без градієнтів на loader і device.
+
+    Повертає метрики held для еталонних пікселів без вхідного LiDAR
+    та all для всіх еталонних пікселів. Модель переводиться в eval;
+    перед наступною епохою навчальний цикл повертає її в train.
+    """
     model.eval()
     held, all_valid = DepthMetrics(), DepthMetrics()
     for batch in loader:
@@ -43,11 +49,25 @@ def evaluate(model, loader, device):
 
 
 def train(config, resume=None, checkpoint_store: CheckpointStore | None = None):
+    """Запустити навчання за config з коректною обробкою сигналів зупинки.
+
+    Виконувати лише на віддаленому GPU. resume задає last.pt для
+    відновлення; checkpoint_store за наявності резервує результати на HF.
+    Усі ваги, журнали та стани записуються в config.output/m0.
+    """
     with StopFlag() as stop:
         return _train(config, resume, stop, checkpoint_store)
 
 
 def _train(config, resume, stop, checkpoint_store=None):
+    """Виконати CUDA-цикл Adam із валідацією після кожної епохи.
+
+    Відновлює ваги, оптимізатор, scheduler, генератори й позицію batch
+    із resume або створює новий запуск. Зменшує learning rate за cosine
+    schedule. best.pt обирається за dev MAE на held; last.pt дозволяє
+    продовження. За stop.requested або вичерпання часу зберігає стан
+    і завершується між кроками оптимізатора.
+    """
     preflight(config)
     device = torch.device("cuda")
     seed_everything(config.seed, config.threads)
@@ -110,6 +130,7 @@ def _train(config, resume, stop, checkpoint_store=None):
     total_loss, total_pixels = saved_loss, saved_pixels
 
     def checkpoint_payload():
+        """Зібрати ваги, стани оптимізації, RNG та позицію циклу в один словник checkpoint."""
         return {
             "version": 1,
             "identity": identity,
@@ -127,9 +148,10 @@ def _train(config, resume, stop, checkpoint_store=None):
         }
 
     def exhausted():
+        """Перевірити загальний ліміт config.max_hours з урахуванням попередніх сесій."""
         return elapsed + time.monotonic() - started >= config.max_hours * 3600
 
-    # Resume removes an epoch log that could have been appended before its checkpoint was committed.
+    # Після відновлення прибираємо рядки епох, ще не зафіксованих у checkpoint.
     log = run / "metrics.csv"
     fields = ["epoch", "loss", "dev_mae_m", "dev_rmse_m", "lr", "elapsed_seconds"]
     if resume and log.exists():

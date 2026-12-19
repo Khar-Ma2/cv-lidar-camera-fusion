@@ -1,4 +1,4 @@
-"""Run the trained CNN independently on consecutive RGB/LiDAR frames."""
+"""Незалежний прогноз готової CNN для послідовних RGB/LiDAR-кадрів."""
 
 import argparse
 import json
@@ -15,6 +15,12 @@ from fusion3d.utils.files import sha256, write_json
 
 @torch.inference_mode()
 def run(args):
+    """Обробити готовим checkpoint усі кадри послідовності з args.input.
+
+    Звіряє файли з описом послідовності, виконує CNN без градієнтів
+    і зберігає прогноз у метрах для кожного кадру в args.output.
+    summary.json містить походження ваг, хеші та час прямого проходу.
+    """
     device = prepare_device(args.device)
     if args.output.exists() and any(args.output.iterdir()):
         raise ValueError("Каталог результатів має бути порожнім")
@@ -79,6 +85,7 @@ def run(args):
 
 
 def main():
+    """Прочитати шляхи та пристрій із CLI й запустити покадровий прогноз послідовності."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", type=Path, default=Path("data/demo-sequence"))
     parser.add_argument(

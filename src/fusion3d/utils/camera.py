@@ -1,9 +1,10 @@
-"""Pinhole geometry in a rectified camera frame: x right, y down, z forward."""
+"""Геометрія камери: X праворуч, Y вниз, Z уперед."""
 
 import numpy as np
 
 
 def camera_matrix(value):
+    """Перевірити K як скінченну верхньотрикутну матрицю [3,3] і повернути float64-масив."""
     matrix = np.asarray(value, dtype=np.float64)
     if matrix.shape != (3, 3) or not np.isfinite(matrix).all():
         raise ValueError("K must be a finite 3x3 matrix")
@@ -15,6 +16,11 @@ def camera_matrix(value):
 
 
 def project(points_cam, K):
+    """Спроєктувати points_cam [N,3] у координатах камери через K.
+
+    Повертає (uv [N,2], z [N]); uv задані в пікселях, z – у метрах,
+    як і вхідні координати. Для нечислових точок або Z≤0 uv містить NaN.
+    """
     points = np.asarray(points_cam, dtype=np.float64)
     if points.ndim != 2 or points.shape[1] != 3:
         raise ValueError("Camera points must have shape [N,3]")
@@ -28,6 +34,12 @@ def project(points_cam, K):
 
 
 def backproject(depth, K, mask=None):
+    """Відновити XYZ камери з карти глибини depth [H,W] у метрах.
+
+    K задає внутрішнє калібрування; mask за наявності додатково обмежує
+    вибір. Повертає float32 [N,3] для додатних скінченних глибин у порядку
+    обходу пікселів по рядках. Осі: X праворуч, Y вниз, Z уперед.
+    """
     depth = np.asarray(depth, dtype=np.float64)
     if depth.ndim != 2:
         raise ValueError("Depth must have shape [H,W]")
@@ -42,7 +54,11 @@ def backproject(depth, K, mask=None):
 
 
 def rasterize(uv, z, image_shape):
-    """Round pixel centres by floor(uv + 0.5), retaining the smallest positive camera Z."""
+    """Побудувати карту Z [H,W] із піксельних uv [N,2] і глибин z [N].
+
+    Округлює піксель як floor(uv+0.5). Якщо точок кілька, зберігає
+    найближчу додатну глибину; порожні пікселі залишаються нульовими.
+    """
     uv, z = np.asarray(uv), np.asarray(z)
     height, width = image_shape
     if height < 1 or width < 1 or uv.shape != (len(z), 2):
@@ -58,7 +74,7 @@ def rasterize(uv, z, image_shape):
 
 
 def transformed_intrinsics(K, *, crop=(0, 0), scale=(1.0, 1.0)):
-    """Resize using half-pixel centres, then crop (left, top)."""
+    """Скоригувати K після масштабування scale=(sx,sy) і crop=(left,top) з half-pixel центрами."""
     left, top = crop
     sx, sy = scale
     if min(sx, sy) <= 0 or not np.isfinite([left, top, sx, sy]).all():

@@ -1,4 +1,4 @@
-"""Import the official cropped KITTI selection with drive-disjoint local splits."""
+"""Підготовка KITTI selection із розділенням поїздок між частинами набору."""
 
 import io
 import re
@@ -15,6 +15,13 @@ from fusion3d.utils.files import sha256, write_json
 
 
 def prepare_selection(source: ArchiveSource, cache, destination, splits):
+    """Підготувати офіційну cropped selection із заданим розбиттям по поїздках.
+
+    source реалізує ArchiveSource, cache зберігає архів і розпаковані файли,
+    destination – NPZ та manifest. splits відображає fit/dev/test у списки
+    неперетинних поїздок. Зіставляє RGB, LiDAR, еталон та K за іменами,
+    перевіряє розміри й повертає manifest через import_real.
+    """
     cache, destination = Path(cache), Path(destination)
     if (destination / "manifest.json").exists():
         raise ValueError("Destination already has a manifest")
@@ -65,7 +72,7 @@ def prepare_selection(source: ArchiveSource, cache, destination, splits):
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(archive.read(member))
                 paths[key] = str(target.resolve())
-            # Decode before committing an index; import_real validates aligned depth PNGs.
+            # Перевіряємо розмір RGB до запису індексу; import_real звіряє карти глибини.
             with Image.open(paths["image"]) as image:
                 if image.size != (1216, 352):
                     raise ValueError("Unexpected KITTI selection image size")
@@ -106,6 +113,7 @@ def prepare_selection(source: ArchiveSource, cache, destination, splits):
 
 
 def prepare_from_config(path):
+    """Прочитати TOML за path, вибрати HTTPS або локальний архів і підготувати selection."""
     with Path(path).open("rb") as stream:
         config = tomllib.load(stream)
     specification = config["source"]

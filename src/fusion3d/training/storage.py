@@ -1,4 +1,4 @@
-"""Optional Hugging Face backup of training checkpoints."""
+"""Необов’язкове резервування навчальних checkpoint на Hugging Face."""
 
 import os
 import tomllib
@@ -7,11 +7,18 @@ from typing import Protocol
 
 
 class CheckpointStore(Protocol):
-    def sync(self, run: Path) -> None: ...
+    """Інтерфейс резервування файлів навчального запуску."""
+
+    def sync(self, run: Path) -> None:
+        """Зберегти актуальні файли каталогу run у зовнішньому сховищі."""
+        ...
 
 
 class HuggingFaceStore:
+    """Резервування checkpoint і журналів у модельному репозиторії Hugging Face."""
+
     def __init__(self, repo_id, prefix="runs"):
+        """Створити HF-клієнт для repo_id і prefix; токен читати лише зі змінної HF_TOKEN."""
         from huggingface_hub import HfApi
 
         token = os.environ.get("HF_TOKEN")
@@ -21,6 +28,7 @@ class HuggingFaceStore:
         self.repo_id, self.prefix = repo_id, prefix
 
     def sync(self, run):
+        """Завантажити дозволені файли run на HF; датасет і сторонні файли не включати."""
         run = Path(run)
         self.api.upload_folder(
             repo_id=self.repo_id,
@@ -42,6 +50,7 @@ class HuggingFaceStore:
 
 
 def load_store(path):
+    """Створити HuggingFaceStore з repo_id і необов’язкового prefix у TOML за path."""
     with Path(path).open("rb") as stream:
         settings = tomllib.load(stream)
     return HuggingFaceStore(settings["repo_id"], settings.get("prefix", "runs"))

@@ -1,4 +1,4 @@
-"""Balanced KITTI training frames with unchanged selection dev/test scenes."""
+"""Збалансована навчальна вибірка KITTI зі збереженням dev/test-поїздок."""
 
 import hashlib
 import io
@@ -19,6 +19,13 @@ from fusion3d.utils.files import sha256, write_json
 
 
 def choose_frames(names, excluded, count, per_drive, *, max_drives=20, min_frames=250):
+    """Вибрати count навчальних кадрів із ZIP-переліку рівномірно за поїздками.
+
+    excluded містить dev/test-поїздки. per_drive обмежує внесок однієї
+    поїздки, max_drives – кількість поїздок, min_frames – мінімальну їх
+    довжину. Повертає словник «поїздка → імена ZIP-файлів»; за нестачі
+    кадрів піднімає ValueError. Вибір детермінований.
+    """
     groups = defaultdict(list)
     pattern = re.compile(
         r"train/(?P<drive>\d{4}_\d{2}_\d{2}_drive_\d{4}_sync)/"
@@ -38,7 +45,7 @@ def choose_frames(names, excluded, count, per_drive, *, max_drives=20, min_frame
         values = sorted(values)
         indices = np.linspace(0, len(values) - 1, min(per_drive, len(values)), dtype=int)
         selected[drive] = [values[index] for index in indices]
-    # Round-robin allocation avoids filling the budget with the first long recording.
+    # Розподіляємо кадри між поїздками, щоб перша довга поїздка не заповнила вибірку.
     budgets = dict.fromkeys(selected, 0)
     for _ in range(count):
         eligible = [drive for drive in selected if budgets[drive] < len(selected[drive])]
@@ -56,6 +63,7 @@ def choose_frames(names, excluded, count, per_drive, *, max_drives=20, min_frame
 
 
 def camera_matrix(archive, date):
+    """Прочитати K [3,3] камери 02 із калібрувального ZIP за датою date."""
     text = archive.read(f"{date}/calib_cam_to_cam.txt").decode()
     lines = dict(line.split(":", 1) for line in text.splitlines() if ":" in line)
     projection = np.fromstring(lines["P_rect_02"], sep=" ").reshape(3, 4)
@@ -63,6 +71,13 @@ def camera_matrix(archive, date):
 
 
 def prepare_large(config_path):
+    """Підготувати більшу вибірку KITTI за TOML-конфігурацією.
+
+    Завантажує архіви через кеш, залишає dev/test із reference_manifest
+    та додає збалансовані fit-поїздки. RGB, LiDAR і еталон обрізаються
+    узгоджено з корекцією K. Записує NPZ і manifest із походженням;
+    повертає manifest. Адреси читаються з локальних змінних середовища.
+    """
     with Path(config_path).open("rb") as stream:
         config = tomllib.load(stream)
     output, cache = Path(config["output"]), Path(config["cache"])
@@ -80,6 +95,7 @@ def prepare_large(config_path):
     sources = {name: dataset_url(variable) for name, variable in config["source_env"].items()}
 
     def acquire(name):
+        """Отримати архів заданого типу в окремому підкаталозі кешу."""
         return HttpArchive(sources[name]).materialize(cache / name)
 
     print("Downloading annotated depth and projected LiDAR archives", flush=True)

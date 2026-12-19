@@ -1,4 +1,4 @@
-"""Check the report equations with SymPy, NumPy and CPU forward calls."""
+"""Перевірка формул звіту через SymPy, NumPy і прямі проходи PyTorch."""
 
 import json
 from pathlib import Path
@@ -13,6 +13,12 @@ from fusion3d.model import DepthCompletion
 
 @torch.inference_mode()
 def main():
+    """Перевірити формули звіту через SymPy, NumPy і прямі проходи PyTorch.
+
+    Звіряє згортку, похідні, проєкцію, метрики та форми тензорів CNN;
+    рахує параметри й операції згорток. Записує report/math_checks.json.
+    Числові кроки навчання й оновлення параметрів не виконуються.
+    """
     z = sp.symbols("z", real=True)
     derivative = sp.diff(sp.log(1 + sp.exp(z)), z)
     assert sp.simplify(derivative - 1 / (1 + sp.exp(-z))) == 0
@@ -62,7 +68,10 @@ def main():
     shapes = {}
 
     def record_shape(name):
+        """Створити hook, який збереже вхідну й вихідну форми шару під його іменем."""
+
         def record(layer, inputs, output):
+            """Записати форми тензорів поточного виклику шару до словника shapes."""
             shapes[name] = {"input": list(inputs[0].shape), "output": list(output.shape)}
 
         return record

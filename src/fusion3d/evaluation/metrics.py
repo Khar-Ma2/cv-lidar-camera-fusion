@@ -1,4 +1,4 @@
-"""Pixel-weighted metrics accumulated in metres."""
+"""Піксельне накопичення похибок і метрики глибини в метрах."""
 
 from dataclasses import dataclass
 
@@ -6,6 +6,12 @@ import torch
 
 
 def masked_l1(prediction, target, mask):
+    """Обчислити середню абсолютну похибку лише в пікселях булевої mask.
+
+    prediction і target мають однакову форму й нормування глибини /80.
+    Повертає скалярний тензор для навчання в цьому нормуванні.
+    Порожня маска або нечисловий прогноз спричиняють ValueError.
+    """
     if not mask.any():
         raise ValueError("Loss mask is empty")
     values = prediction[mask]
@@ -16,12 +22,20 @@ def masked_l1(prediction, target, mask):
 
 @dataclass
 class DepthMetrics:
+    """Накопичувач абсолютних і квадратних похибок за всіма оцінюваними пікселями."""
+
     absolute: float = 0.0
     squared: float = 0.0
     count: int = 0
     empty_frames: int = 0
 
     def update(self, prediction, target, mask):
+        """Додати похибки batch до сум без усереднення окремих кадрів.
+
+        prediction і target нормовані діленням на 80; mask – булева маска.
+        Перед накопиченням різниця переводиться в метри та float64.
+        Окремо рахує кадри без оцінюваних пікселів.
+        """
         self.empty_frames += int((~mask.flatten(1).any(dim=1)).sum().item())
         errors = (prediction[mask].double() - target[mask].double()) * 80
         if not torch.isfinite(errors).all():
@@ -31,6 +45,7 @@ class DepthMetrics:
         self.count += errors.numel()
 
     def result(self):
+        """Повернути MAE/RMSE у метрах і міліметрах, число пікселів та порожніх кадрів."""
         if not self.count:
             raise ValueError("No evaluation pixels")
         return {
@@ -44,10 +59,14 @@ class DepthMetrics:
 
 
 class DistanceMetrics:
+    """Ті самі піксельні метрики в інтервалах еталонної глибини по 10 метрів."""
+
     def __init__(self):
+        """Створити вісім накопичувачів для діапазону від 0 до 80 м."""
         self.bins = [DepthMetrics() for _ in range(8)]
 
     def update(self, prediction, target, mask):
+        """Розподілити оцінювані пікселі за target; останній інтервал включає 80 м."""
         metres = target * 80
         for index, accumulator in enumerate(self.bins):
             lower, upper = index * 10, (index + 1) * 10
@@ -55,6 +74,9 @@ class DistanceMetrics:
             accumulator.update(prediction, target, mask & (metres >= lower) & upper_mask)
 
     def result(self):
+        """Повернути список інтервалів з метриками; для порожнього інтервалу похибки дорівнюють
+        None.
+        """
         return [
             {
                 "lower_m": index * 10,

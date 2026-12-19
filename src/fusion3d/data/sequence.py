@@ -1,4 +1,4 @@
-"""Download consecutive RGB/LiDAR frames, independently of model inference."""
+"""Завантаження сусідніх RGB/LiDAR-кадрів для демонстраційної послідовності."""
 
 import argparse
 import hashlib
@@ -17,6 +17,7 @@ from fusion3d.utils.files import sha256, write_json
 
 
 def main():
+    """Завантажити сусідні RGB/LiDAR-кадри за CLI та записати NPZ, K і походження послідовності."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", default="configs/kitti-large-source.toml")
     parser.add_argument("--bundle", type=Path, default=Path("outputs/submission"))

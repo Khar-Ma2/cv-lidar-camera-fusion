@@ -1,4 +1,4 @@
-"""Headless figures with fixed depth scales and explicit camera axes."""
+"""Рисунки глибин і хмар точок із фіксованими шкалами та явними осями камери."""
 
 import time
 from pathlib import Path
@@ -14,6 +14,9 @@ from fusion3d.utils.ply import read_ply, write_ply
 
 
 def save_depth(path, depth, *, vmax=80, title="Depth (m)", mask=None):
+    """Зберегти карту depth [H,W] у метрах із колірною шкалою 0–vmax; mask приховує невідомі
+    пікселі.
+    """
     fig, axis = plt.subplots(figsize=(10, 3), layout="constrained")
     valid = np.isfinite(depth) & (depth > 0) if mask is None else np.asarray(mask, dtype=bool)
     picture = axis.imshow(np.ma.masked_where(~valid, depth), cmap="turbo", vmin=0, vmax=vmax)
@@ -25,6 +28,7 @@ def save_depth(path, depth, *, vmax=80, title="Depth (m)", mask=None):
 
 
 def save_overlay(path, image, sparse):
+    """Зберегти RGB image з точками sparse, забарвленими за виміряною глибиною в метрах."""
     v, u = np.nonzero(np.isfinite(sparse) & (sparse > 0))
     fig, axis = plt.subplots(figsize=(10, 3), layout="constrained")
     axis.imshow(image)
@@ -36,6 +40,9 @@ def save_overlay(path, image, sparse):
 
 
 def save_panel(path, image, sparse, prediction, target, *, prediction_title="Prediction (m)"):
+    """Зберегти порівняння RGB, sparse, prediction, target та похибки на відомому еталоні; глибини
+    – у метрах.
+    """
     valid = np.isfinite(target) & (target > 0)
     error = np.ma.masked_where(~valid, np.abs(prediction - target))
     fig, grid = plt.subplots(5, 2, figsize=(12, 12), width_ratios=[1, 0.025], layout="constrained")
@@ -62,10 +69,12 @@ def save_panel(path, image, sparse, prediction, target, *, prediction_title="Pre
 
 
 def cloud_image(points, colors, K, image_shape, *, far=80, camera_offset=(0.8, -0.2, 0)):
-    """Render actual points from a translated camera, with nearest-point visibility.
+    """Спроєктувати справжні кольорові 3D-точки зі зміщеної віртуальної камери.
 
-    Empty pixels remain white. No interpolation, surface filling or RGB background.
-    The same virtual camera is used for both measured and predicted clouds.
+    points і colors мають форму [N,3], K – [3,3], image_shape – (H,W).
+    camera_offset та far задані в метрах. Повертає RGB uint8 [H,W,3]
+    із найближчою видимою точкою в кожному пікселі. Порожні пікселі білі;
+    поверхні й RGB-тло не домальовуються.
     """
     height, width = image_shape
     canvas = np.full((height * width, 3), 255, dtype=np.uint8)
@@ -81,7 +90,7 @@ def cloud_image(points, colors, K, image_shape, *, far=80, camera_offset=(0.8, -
     inside = ((pixels >= 0) & (pixels < (width, height))).all(axis=1)
     pixels, colors, distance = pixels[inside], colors[inside], shifted[inside, 2]
     indices = pixels[:, 1] * width + pixels[:, 0]
-    # The first occurrence of each pixel in depth order is its visible point.
+    # Перша точка пікселя після сортування за глибиною є видимою.
     order = np.argsort(distance, kind="stable")
     indices, colors = indices[order], colors[order]
     unique, first = np.unique(indices, return_index=True)
@@ -90,6 +99,7 @@ def cloud_image(points, colors, K, image_shape, *, far=80, camera_offset=(0.8, -
 
 
 def save_cloud_comparison(path, image, sparse_points, sparse_colors, points, colors, K, *, far=80):
+    """Зберегти RGB та проєкції LiDAR/CNN з однакової віртуальної камери й межею far у метрах."""
     fig, axes = plt.subplots(3, 1, figsize=(13, 10), layout="constrained")
     axes[0].imshow(image)
     axes[0].set_title("Original RGB (camera position)")
@@ -107,9 +117,12 @@ def save_cloud_comparison(path, image, sparse_points, sparse_colors, points, col
 
 
 def save_views(path, points, colors, *, max_points=100000):
+    """Зберегти вигляд згори та 3D-вигляд XYZ/RGB; max_points обмежує лише рисунок, не вихідний
+    PLY.
+    """
     if not len(points):
         raise ValueError("No points to render")
-    # Random deterministic selection avoids stripes from row-major image storage.
+    # Відтворювана випадкова вибірка усуває смуги від порядку обходу пікселів.
     if len(points) > max_points:
         selected = np.random.default_rng(0).choice(len(points), max_points, replace=False)
         points, colors = points[selected], colors[selected]
@@ -139,6 +152,14 @@ def save_views(path, points, colors, *, max_points=100000):
 def export_scene(
     output, image, sparse, depth, target, K, *, exports=None, max_points=100000, timings=None
 ):
+    """Експортувати прогноз сцени у вибраних форматах і повернути число точок.
+
+    image – RGB uint8 [H,W,3]; sparse, depth і target – [H,W] у метрах;
+    K – калібрування камери. exports вибирає depth (NPY), images (PNG),
+    cloud (PLY) і views (проєкції). Хмара містить точки 0.5–80 м;
+    max_points обмежує лише 3D-рисунок. timings за наявності заповнюється
+    тривалістю етапів. Файли записуються в output.
+    """
     output = Path(output)
     camera_matrix(K)
     if (
@@ -205,6 +226,7 @@ def export_scene(
 
 
 def save_training_plot(csv_path, output):
+    """Побудувати за CSV журналом криві навчального L1 і dev MAE та зберегти рисунок у output."""
     import csv
 
     with Path(csv_path).open(newline="") as stream:

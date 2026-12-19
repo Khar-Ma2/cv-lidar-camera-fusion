@@ -1,4 +1,4 @@
-"""Convert external data to portable per-frame arrays and a versioned manifest."""
+"""Перетворення зовнішніх файлів на переносимі NPZ-кадри й manifest."""
 
 import json
 import re
@@ -11,10 +11,12 @@ from fusion3d.utils.files import sha256, write_json
 
 
 def import_real(index_path, destination):
-    """Import matched official KITTI files from a reviewed JSON index.
+    """Перетворити суміщені файли KITTI з JSON-індексу на NPZ і manifest.
 
-    Images are uint8 RGB; depth PNGs use KITTI's uint16 metre * 256 encoding.
-    The caller defines drive-disjoint splits and supplies provenance in the index.
+    index_path задає RGB, sparse, target, калібрування та частину набору
+    для кожного кадру. Глибина PNG декодується як uint16 / 256 у метрах.
+    У destination створюються покадрові NPZ та manifest із походженням
+    і SHA-256 файлів. Повертає перевірений manifest; наявний не перезаписує.
     """
     index_path, destination = Path(index_path).resolve(), Path(destination)
     if (destination / "manifest.json").exists():
@@ -61,7 +63,7 @@ def import_real(index_path, destination):
         "index_sha256": sha256(index_path),
         "frames": frames,
     }
-    # Validate split structure before committing a usable manifest.
+    # Перевіряємо розбиття до публікації готового manifest.
     from fusion3d.data.dataset import load_manifest
 
     temporary_manifest = destination / "pending.json"

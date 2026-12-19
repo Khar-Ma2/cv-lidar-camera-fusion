@@ -1,4 +1,4 @@
-"""Train the RGB+LiDAR CNN on a remote CUDA machine."""
+"""Навчання RGB+LiDAR CNN на віддаленій машині з CUDA."""
 
 import argparse
 from pathlib import Path
@@ -9,6 +9,7 @@ from fusion3d.training.storage import load_store
 
 
 def main():
+    """Прочитати конфігурацію й сховище з CLI та відновити last.pt або почати нове GPU-навчання."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", default="configs/kitti-large-finetune.toml")
     parser.add_argument("--storage", help="Optional Hugging Face storage configuration")

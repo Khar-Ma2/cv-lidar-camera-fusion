@@ -1,4 +1,4 @@
-"""Load final project checkpoints, including weights saved before the code cleanup."""
+"""Завантаження готових ваг проєкту й сумісність попередніх назв параметрів."""
 
 from dataclasses import fields
 
@@ -27,7 +27,11 @@ OLD_NAMES = {
 
 
 def model_state(state):
-    """Translate names only; tensor values and dimensions remain unchanged."""
+    """Узгодити старі назви параметрів checkpoint із поточними іменами CNN.
+
+    Повертає словник state_dict без зміни значень і форм тензорів.
+    Для вже актуальних імен повертає вхідний словник.
+    """
     if not any(name.startswith("base.") for name in state):
         return state
     renamed = {}
@@ -41,6 +45,13 @@ def model_state(state):
 
 
 def load_model(path, device):
+    """Завантажити довірений checkpoint проєкту на device для прогнозування.
+
+    Перевіряє тип архітектури та моделі, відновлює актуальні поля Config,
+    перейменовує старі ключі ваг і завантажує state_dict у строгому режимі.
+    Повертає (модель у eval, Config, identity з хешами експерименту).
+    Файл завантажується через torch.load; джерело має бути довіреним.
+    """
     checkpoint = torch.load(path, map_location="cpu", weights_only=False)
     saved = checkpoint["config"]
     if saved.get("architecture", "sparse_residual") != "sparse_residual":
