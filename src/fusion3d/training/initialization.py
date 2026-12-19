@@ -27,22 +27,15 @@ def initialize_from_checkpoint(
 
         if held(transfer_manifest) != held(target_manifest):
             raise ValueError("Warm start must preserve every dev/test record")
-        if identity["variant"] != "m1":
-            raise ValueError("Enlarged-data warm start requires the project LiDAR control")
     elif identity["manifest_sha256"] != manifest_sha256:
         raise ValueError("Initialization checkpoint refers to another manifest")
-    state = {name: tensor.clone() for name, tensor in model_state(saved["model"]).items()}
-    if identity["variant"] == "m1":
-        state["encoder0.0.weight"][:, :3] = 0
-        state["color_strength"].zero_()
-        state["sparse_color_strength"].zero_()
-    elif identity["variant"] != model.variant:
-        raise ValueError("Incompatible initialization variant")
+    if identity["variant"] != "m0":
+        raise ValueError("Initialization requires an RGB+LiDAR checkpoint")
+    state = model_state(saved["model"])
     model.load_state_dict(state, strict=True)
     return {
         "source_checkpoint_sha256": sha256(path),
         "source_manifest_sha256": identity["manifest_sha256"],
         "target_manifest_sha256": manifest_sha256,
         "source_epoch": saved["epoch"],
-        "source_variant": identity["variant"],
     }

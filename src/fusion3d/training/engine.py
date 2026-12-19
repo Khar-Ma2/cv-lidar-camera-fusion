@@ -42,18 +42,16 @@ def evaluate(model, loader, device):
     return {"held": held.result(), "all": all_valid.result()}
 
 
-def train(config, variant, resume=None, checkpoint_store: CheckpointStore | None = None):
+def train(config, resume=None, checkpoint_store: CheckpointStore | None = None):
     with StopFlag() as stop:
-        return _train(config, variant, resume, stop, checkpoint_store)
+        return _train(config, resume, stop, checkpoint_store)
 
 
-def _train(config, variant, resume, stop, checkpoint_store=None):
+def _train(config, resume, stop, checkpoint_store=None):
     preflight(config)
     device = torch.device("cuda")
     seed_everything(config.seed, config.threads)
-    model = DepthCompletion(use_rgb=variant == "m0", train_backbone=config.train_backbone).to(
-        device
-    )
+    model = DepthCompletion(train_backbone=config.train_backbone).to(device)
     initialization = None
     if config.init_checkpoint:
         initialization = initialize_from_checkpoint(
@@ -73,12 +71,12 @@ def _train(config, variant, resume, stop, checkpoint_store=None):
     dev = DataLoader(
         make_dataset(config, "dev"), batch_size=1, num_workers=config.workers, pin_memory=True
     )
-    run = Path(config.output) / variant
+    run = Path(config.output) / "m0"
     identity = {
         "config_sha256": config.fingerprint(),
         "code_sha256": code_digest(),
         "manifest_sha256": sha256(config.manifest),
-        "variant": variant,
+        "variant": "m0",
     }
     if initialization is not None:
         identity["init_checkpoint_sha256"] = initialization["source_checkpoint_sha256"]
@@ -158,7 +156,7 @@ def _train(config, variant, resume, stop, checkpoint_store=None):
         skip = start_batch if epoch == start_epoch else 0
         next_batch = skip
         timing_start = time.monotonic()
-        progress = tqdm(loader, desc=f"{variant} epoch {epoch + 1}/{config.epochs}")
+        progress = tqdm(loader, desc=f"M0 epoch {epoch + 1}/{config.epochs}")
         for index, batch in enumerate(progress):
             if index < skip:
                 continue
@@ -187,7 +185,7 @@ def _train(config, variant, resume, stop, checkpoint_store=None):
                 seconds = (time.monotonic() - timing_start) / steps
                 remaining = len(loader) - index - 1 + (config.epochs - epoch - 1) * len(loader)
                 print(
-                    f"{variant}: {seconds:.3f} s/step; "
+                    f"M0: {seconds:.3f} s/step; "
                     f"training ETA {seconds * remaining / 60:.1f} min"
                     " (excluding validation)",
                     flush=True,
@@ -228,4 +226,4 @@ def _train(config, variant, resume, stop, checkpoint_store=None):
         save_training_plot(log, run / "learning_curves.png")
         if checkpoint_store is not None:
             checkpoint_store.sync(run)
-        print(f"{variant} epoch {epoch}/{config.epochs}: dev MAE {score:.4f} m", flush=True)
+        print(f"M0 epoch {epoch}/{config.epochs}: dev MAE {score:.4f} m", flush=True)

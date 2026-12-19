@@ -18,17 +18,10 @@ from fusion3d.utils.files import sha256, write_json
 from fusion3d.utils.tensors import move_batch
 
 
-def compare(m0_path, m1_path, split, output, manifest=None):
+def compare(m0_path, split, output, manifest=None):
     device = prepare_device("auto")
     m0, config, identity = load_model(m0_path, device)
-    if m0.variant != "m0":
-        raise ValueError("Expected the RGB+LiDAR checkpoint")
     models = {"M0": m0}
-    if m1_path:
-        m1, _, other = load_model(m1_path, device)
-        if m1.variant != "m1" or other["manifest_sha256"] != identity["manifest_sha256"]:
-            raise ValueError("LiDAR control must use the same data split")
-        models["M1"] = m1
     if manifest:
         config = replace(config, manifest=manifest)
     if sha256(config.manifest) != identity["manifest_sha256"]:

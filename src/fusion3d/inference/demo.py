@@ -27,7 +27,6 @@ def parser():
     result.add_argument(
         "--output", type=Path, help="Порожній каталог; типово новий каталог у bundle"
     )
-    result.add_argument("--model", choices=("m0", "m1", "both"), default="m0")
     result.add_argument("--frames", default="all", help="all або номери/ID кадрів через кому")
     result.add_argument("--device", choices=("auto", "cpu", "cuda"), default="auto")
     result.add_argument("--threads", type=int, default=4)
@@ -88,7 +87,7 @@ def run(args):
         raise ValueError("Manifest відрізняється від запису навчання")
     record = load_manifest(manifest, verify_files=True, verify_frame_ids=frame_ids)
     records = {frame["id"]: frame for frame in record["frames"]}
-    variants = ("m0", "m1") if args.model == "both" else (args.model,)
+    variants = ("m0",)
     models, checkpoints = {}, {}
     for variant in variants:
         weight = specification["weights"][variant]
@@ -104,7 +103,7 @@ def run(args):
     indices = {frame["id"]: i for i, frame in enumerate(dataset.frames)}
     latency = {name: [] for name in variants}
     frames = []
-    print(f"Пристрій: {device}; моделі: {', '.join(variants)}", flush=True)
+    print(f"Пристрій: {device}; модель: {', '.join(variants)}", flush=True)
     for index, frame_id in enumerate(frame_ids):
         sample = dataset[indices[frame_id]]
         inputs = [sample[key][None].to(device) for key in ("image", "sparse", "mask_in")]

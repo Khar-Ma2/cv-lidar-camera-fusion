@@ -33,8 +33,8 @@ Linux x86_64, mise, Python 3.13. Lockfile містить CUDA-версію PyTor
 ```bash
 mise trust
 mise run sync
-mise run demo --model m0 --frames 5 --device auto --exports depth,images --show
-mise run demo --model m0 --frames 5 --exports views --show
+mise run demo --frames 5 --device auto --exports depth,images --show
+mise run demo --frames 5 --exports views --show
 mise run demo --help
 ```
 
@@ -46,7 +46,6 @@ mise run demo --help
 |---|---|
 | `--bundle PATH` | Каталог даних і ваг; типово `outputs/submission` |
 | `--output PATH` | Порожній каталог результатів; типово новий каталог у bundle |
-| `--model m0/m1/both` | RGB+LiDAR, збережений LiDAR-контроль або обидва; типово m0 |
 | `--frames IDS` | `all` або номери/ID через кому: `5,225,441` |
 | `--device auto/cpu/cuda` | Пристрій обчислень |
 | `--threads N` | CPU-потоки; типово 4 |
@@ -63,18 +62,19 @@ mise run demo --help
 ## Навчання та оцінювання
 
 Навчання на цьому лептопі не запускати. На віддаленому GPU потрібні повний KITTI
-і початкові ваги попереднього експерименту, зазначені в конфігурації донавчання.
+і, за потреби донавчання, початкові ваги RGB+LiDAR у полі `init_checkpoint`.
+Без початкових ваг навчання починається з випадкової ініціалізації.
 Адреси архівів задаються в `configs/*-source.toml`, окремо від циклу навчання.
 
 ```bash
 mise run prepare --selection
 mise run prepare
 # Лише на віддаленому GPU:
-mise run train --model m0
+mise run train
 mise run evaluate --m0 checkpoints/kitti-large-finetune/m0/best.pt --manifest data/prepared-kitti-large/manifest.json --output outputs/test
 ```
 
-Оцінювання типово порівнює B1/B2/M0; `--m1 PATH` додає контрольний експеримент.
+Оцінювання порівнює B1/B2/M0.
 M0 має test MAE 0.254265 м, B2 – 0.342415 м на 251 кадрі. Це оцінка цілої моделі.
 [Готові ваги](https://huggingface.co/kharma1/cv-lidar-camera-fusion/tree/9394f2702d5fd6046d3219954e457fe0457cec68/runs/kitti-large-finetune)
 та [test-метрики](https://huggingface.co/kharma1/cv-lidar-camera-fusion/tree/79f936ebdbfaef33f79acb80657f0aa0051a9541/evaluations/kitti-large-finetune-test)

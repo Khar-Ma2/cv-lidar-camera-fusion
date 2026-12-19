@@ -1,7 +1,5 @@
 manifest = "data/prepared-kitti-large/manifest.json"
 output = "checkpoints/kitti-large-finetune"
-init_checkpoint = "checkpoints/kitti-sparse-residual/m1/best.pt"
-init_manifest = "data/prepared-kitti/manifest.json"
 train_backbone = true
 seed = 0
 epochs = 10

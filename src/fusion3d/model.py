@@ -67,9 +67,8 @@ class DepthBackbone(nn.Module):
 class DepthCompletion(nn.Module):
     """Dense depth with residual, local-depth and sparse-measurement corrections."""
 
-    def __init__(self, *, use_rgb=True, train_backbone=True):
+    def __init__(self, *, train_backbone=True):
         super().__init__()
-        self.variant = "m0" if use_rgb else "m1"
         self.train_backbone = train_backbone
         self.backbone = DepthBackbone().requires_grad_(train_backbone)
         self.encoder0 = conv_block(6, 16)
@@ -101,8 +100,6 @@ class DepthCompletion(nn.Module):
             raise ValueError("H and W must be divisible by 8")
         if image.shape != (sparse.shape[0], 3, *sparse.shape[-2:]):
             raise ValueError("RGB must match depth as [B,3,H,W]")
-        if self.variant == "m1":
-            image = torch.zeros_like(image)
 
         initial = self.backbone(sparse, mask)
         skip0 = self.encoder0(torch.cat((image, initial, sparse, mask), dim=1))

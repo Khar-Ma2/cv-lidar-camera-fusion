@@ -49,11 +49,8 @@ def load_model(path, device):
     values = {key: value for key, value in saved.items() if key in allowed}
     values["crop"] = tuple(values["crop"])
     config = Config(**values)
-    variant = checkpoint["identity"]["variant"]
-    if variant not in {"m0", "m1"}:
-        raise ValueError("Expected an M0 or M1 checkpoint")
-    model = DepthCompletion(use_rgb=variant == "m0", train_backbone=config.train_backbone).to(
-        device
-    )
+    if checkpoint["identity"]["variant"] != "m0":
+        raise ValueError("Expected the RGB+LiDAR checkpoint")
+    model = DepthCompletion(train_backbone=config.train_backbone).to(device)
     model.load_state_dict(model_state(checkpoint["model"]), strict=True)
     return model.eval(), config, checkpoint["identity"]

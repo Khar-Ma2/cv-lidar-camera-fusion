@@ -27,3 +27,22 @@ dist/
 
 # Локальні вихідники та матеріали звіту
 /report/
+
+# Python environments, build products and tool caches
+venv/
+env/
+.virtualenv/
+.tox/
+.nox/
+.mypy_cache/
+.pytype/
+.pyre/
+.hypothesis/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+build/
+*.pyo
+*.pyd
+*.log

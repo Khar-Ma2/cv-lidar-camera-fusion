@@ -125,9 +125,6 @@ def main():
     if source.exists():
         data = json.loads(source.read_text())
         metrics = data["test"]
-        result["rgb_mae_advantage_percent"] = float(
-            (1 - np.float64(metrics["M0"]["mae_m"]) / metrics["M1"]["mae_m"]) * 100
-        )
         result["m0_vs_b2_percent"] = float(
             (1 - np.float64(metrics["M0"]["mae_m"]) / metrics["B2"]["mae_m"]) * 100
         )

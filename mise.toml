@@ -7,25 +7,22 @@ description = "Встановити зафіксовані залежності 
 run = "uv sync --frozen"
 
 [tasks.demo]
-description = "Доповнення глибини готовими моделями: вибір кадрів, пристрою й експорту"
+description = "Доповнення глибини готовою моделлю: вибір кадрів, пристрою й експорту"
 usage = '''
 flag "--bundle <path>" default="outputs/submission" help="Комплект даних і ваг"
 flag "--output <path>" help="Каталог результатів; типово новий BUNDLE/demo-output/run-TIMESTAMP"
-flag "--model <model>" default="m0" help="Модель для прогнозу" {
-  choices "m0" "m1" "both"
-}
 flag "--frames <ids>" default="all" help="all або номери/повні ID через кому: 5,225"
 flag "--device <device>" default="auto" help="Пристрій обчислень" {
   choices "auto" "cpu" "cuda"
 }
 flag "--threads <count>" default="4" help="Число CPU-потоків PyTorch"
 flag "--exports <formats>" default="depth,images" help="depth,images,cloud,views через кому або all"
-flag "--warmup <count>" default="0" help="Прогрівні forward на першому кадрі кожної моделі"
+flag "--warmup <count>" default="0" help="Прогрівні forward на першому кадрі"
 flag "--repeat <count>" default="1" help="Вимірювані forward на кадр без навчання"
 flag "--show" help="Відкрити PNG у стандартному переглядачі"
 '''
 run = '''
-set -- --bundle "${usage_bundle:?}" --model "${usage_model:?}" --frames "${usage_frames:?}" \
+set -- --bundle "${usage_bundle:?}" --frames "${usage_frames:?}" \
   --device "${usage_device:?}" --threads "${usage_threads:?}" --exports "${usage_exports:?}" \
   --warmup "${usage_warmup:?}" --repeat "${usage_repeat:?}"
 [ -z "${usage_output:-}" ] || set -- "$@" --output "$usage_output"
