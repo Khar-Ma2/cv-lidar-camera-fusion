@@ -7,8 +7,8 @@ max_drives = 20
 min_frames_per_drive = 250
 crop = [352, 1216]
 
-[sources]
-annotated = "https://s3.eu-central-1.amazonaws.com/avg-kitti/data_depth_annotated.zip"
-velodyne = "https://s3.eu-central-1.amazonaws.com/avg-kitti/data_depth_velodyne.zip"
-raw_template = "https://s3.eu-central-1.amazonaws.com/avg-kitti/raw_data/{recording}/{drive}.zip"
-calibration_template = "https://s3.eu-central-1.amazonaws.com/avg-kitti/raw_data/{date}_calib.zip"
+[source_env]
+annotated = "KITTI_ANNOTATED_URL"
+velodyne = "KITTI_VELODYNE_URL"
+raw_template = "KITTI_RAW_TEMPLATE"
+calibration_template = "KITTI_CALIBRATION_TEMPLATE"

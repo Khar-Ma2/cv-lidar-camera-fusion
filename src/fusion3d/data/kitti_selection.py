@@ -10,7 +10,7 @@ import numpy as np
 from PIL import Image
 
 from fusion3d.data.prepare import import_real
-from fusion3d.data.sources import ArchiveSource, HttpArchive, LocalArchive
+from fusion3d.data.sources import ArchiveSource, HttpArchive, LocalArchive, dataset_url
 from fusion3d.utils.files import sha256, write_json
 
 
@@ -110,7 +110,7 @@ def prepare_from_config(path):
         config = tomllib.load(stream)
     specification = config["source"]
     if specification["kind"] == "https":
-        source = HttpArchive(specification["url"])
+        source = HttpArchive(dataset_url(specification["url_env"]))
     elif specification["kind"] == "local":
         source = LocalArchive(specification["path"])
     else:

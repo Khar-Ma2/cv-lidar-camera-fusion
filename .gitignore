@@ -46,3 +46,6 @@ build/
 *.pyo
 *.pyd
 *.log
+
+# Local dataset download addresses
+/mise.local.toml

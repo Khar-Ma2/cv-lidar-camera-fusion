@@ -14,7 +14,7 @@ import numpy as np
 from PIL import Image
 
 from fusion3d.data.dataset import load_manifest
-from fusion3d.data.sources import HttpArchive
+from fusion3d.data.sources import HttpArchive, dataset_url
 from fusion3d.utils.files import sha256, write_json
 
 
@@ -77,7 +77,7 @@ def prepare_large(config_path):
     reference = load_manifest(reference_path, verify_files=True)
     held = [frame for frame in reference["frames"] if frame["split"] != "fit"]
     excluded = {frame["drive"] for frame in held}
-    sources = config["sources"]
+    sources = {name: dataset_url(variable) for name, variable in config["source_env"].items()}
 
     def acquire(name):
         return HttpArchive(sources[name]).materialize(cache / name)

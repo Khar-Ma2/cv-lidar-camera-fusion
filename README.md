@@ -64,7 +64,15 @@ mise run demo --help
 Навчання на цьому лептопі не запускати. На віддаленому GPU потрібні повний KITTI
 і, за потреби донавчання, початкові ваги RGB+LiDAR у полі `init_checkpoint`.
 Без початкових ваг навчання починається з випадкової ініціалізації.
-Адреси архівів задаються в `configs/*-source.toml`, окремо від циклу навчання.
+Для завантаження спочатку [зареєструйтеся на KITTI](https://www.cvlibs.net/datasets/kitti/user_login.php)
+і зазначте мету використання даних. Скопіюйте `mise.local.example.toml` у
+`mise.local.toml` та внесіть отримані адреси в секцію `[env]`. Локальний файл
+ігнорується Git; mise передає значення задачам як змінні середовища.
+
+`KITTI_ANNOTATED_URL`, `KITTI_VELODYNE_URL` і `KITTI_SELECTION_URL` – адреси
+відповідних ZIP-архівів. `KITTI_RAW_TEMPLATE` має містити `{recording}` і `{drive}`,
+а `KITTI_CALIBRATION_TEMPLATE` – `{date}`: підготовка підставляє назви записів і дату.
+Файли `configs/*-source.toml` містять лише назви цих змінних та параметри вибірки.
 
 ```bash
 mise run prepare --selection

@@ -3,7 +3,7 @@ output = "data/prepared-kitti"
 
 [source]
 kind = "https"
-url = "https://s3.eu-central-1.amazonaws.com/avg-kitti/data_depth_selection.zip"
+url_env = "KITTI_SELECTION_URL"
 
 [splits]
 fit = [

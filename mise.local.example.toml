@@ -1,0 +1,9 @@
+# Copy to mise.local.toml and fill in links after registering on KITTI:
+# https://www.cvlibs.net/datasets/kitti/user_login.php
+# Keep {recording}, {drive} and {date} in the corresponding URL templates.
+[env]
+KITTI_ANNOTATED_URL = ""
+KITTI_VELODYNE_URL = ""
+KITTI_RAW_TEMPLATE = ""
+KITTI_CALIBRATION_TEMPLATE = ""
+KITTI_SELECTION_URL = ""

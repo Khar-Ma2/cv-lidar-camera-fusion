@@ -2,12 +2,26 @@
 
 import io
 import json
+import os
 import shutil
 import urllib.request
 from pathlib import Path
 from typing import Protocol
 
 from fusion3d.utils.files import sha256, write_json
+
+
+def dataset_url(variable):
+    """Read a dataset URL supplied by the user's local mise configuration."""
+    value = os.environ.get(variable, "").strip()
+    if not value:
+        raise ValueError(
+            f"Set {variable} in mise.local.toml after registering on KITTI; "
+            "see mise.local.example.toml"
+        )
+    if not value.startswith("https://"):
+        raise ValueError(f"{variable} must contain an HTTPS URL")
+    return value
 
 
 class ArchiveSource(Protocol):

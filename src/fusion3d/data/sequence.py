@@ -12,7 +12,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from fusion3d.data.sources import HttpRangeReader
+from fusion3d.data.sources import HttpRangeReader, dataset_url
 from fusion3d.utils.files import sha256, write_json
 
 
@@ -28,7 +28,8 @@ def main():
     args.output.mkdir(parents=True, exist_ok=True)
     if (args.output / "sequence.json").exists():
         raise ValueError("Sequence already exists")
-    source = tomllib.loads(Path(args.config).read_text())["sources"]
+    variables = tomllib.loads(Path(args.config).read_text())["source_env"]
+    source = {name: dataset_url(variables[name]) for name in ("raw_template", "velodyne")}
     manifest = json.loads((args.bundle / "data/manifest.json").read_text())
     reference = manifest["frames"][0]
     drive = reference["drive"]
