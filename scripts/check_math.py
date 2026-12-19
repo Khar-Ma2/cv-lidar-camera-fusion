@@ -59,6 +59,22 @@ def main():
     torch.set_num_threads(2)
     model = build_model("m0", "sparse_residual", train_backbone=True).eval()
     macs = []
+    shapes = {}
+
+    def record_shape(name):
+        def record(layer, inputs, output):
+            shapes[name] = {"input": list(inputs[0].shape), "output": list(output.shape)}
+
+        return record
+
+    shape_handles = [
+        layer.register_forward_hook(record_shape(name))
+        for name, layer in (
+            ("encoder3", model.base.encoders["depth"][3]),
+            ("skip2", model.base.fusions[2]),
+            ("decoder2", model.base.decoders[0]),
+        )
+    ]
     handles = [
         layer.register_forward_hook(
             lambda layer, inputs, output: macs.append(
@@ -69,8 +85,16 @@ def main():
         if isinstance(layer, torch.nn.Conv2d)
     ]
     model(torch.zeros(1, 3, 176, 608), torch.zeros(1, 1, 176, 608), torch.zeros(1, 1, 176, 608))
-    for handle in handles:
+    for handle in handles + shape_handles:
         handle.remove()
+    assert shapes["encoder3"]["output"] == [1, 128, 22, 76]
+    assert shapes["skip2"]["output"] == [1, 64, 44, 152]
+    assert shapes["decoder2"]["input"] == [1, 192, 44, 152]
+    assert shapes["decoder2"]["output"] == [1, 64, 44, 152]
+    assert (
+        np.add(shapes["encoder3"]["output"][1], shapes["skip2"]["output"][1])
+        == shapes["decoder2"]["input"][1]
+    )
     parameters = sum(p.numel() for p in model.parameters())
     assert parameters == 628472
     result = {
@@ -82,6 +106,7 @@ def main():
         "camera_roundtrip_checked": True,
         "softmax_sum_checked": True,
         "parameters": parameters,
+        "base_shapes": shapes,
         "base_parameters": sum(p.numel() for p in model.base.parameters()),
         "corrector_parameters": parameters - sum(p.numel() for p in model.base.parameters()),
         "conv_layers": len(macs),
