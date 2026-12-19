@@ -44,7 +44,9 @@ def pixel_shift_diagnostics(projected, reference):
 
 def run_check(config):
     manifest_path = Path(config["manifest"])
-    manifest = load_manifest(manifest_path, verify_files=True)
+    manifest = load_manifest(
+        manifest_path, verify_files=True, verify_frame_ids={config["frame_id"]}
+    )
     record = next(item for item in manifest["frames"] if item["id"] == config["frame_id"])
     if record["split"] != "fit":
         raise ValueError("Use a fit frame for the geometry demonstration")

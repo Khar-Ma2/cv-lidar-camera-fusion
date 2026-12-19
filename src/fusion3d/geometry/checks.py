@@ -48,7 +48,7 @@ def check_geometry(
     record = None
     if manifest_path is not None:
         manifest_path = Path(manifest_path).resolve()
-        manifest = load_manifest(manifest_path, verify_files=True)
+        manifest = load_manifest(manifest_path, verify_files=True, verify_frame_ids={frame_id})
         matches = [item for item in manifest["frames"] if item["id"] == frame_id]
         if len(matches) != 1:
             raise ValueError("Choose one exact manifest frame ID")
@@ -107,7 +107,9 @@ def validate_geometry_report(manifest_path, report_path):
         raise ValueError("Report must verify raw RGB against a prepared frame")
     if report.get("manifest_sha256") not in (None, sha256(manifest_path)):
         raise ValueError("Geometry report refers to a different manifest")
-    manifest = load_manifest(manifest_path, verify_files=True)
+    manifest = load_manifest(
+        manifest_path, verify_files=True, verify_frame_ids={report["frame_id"]}
+    )
     matches = [item for item in manifest["frames"] if item["id"] == report["frame_id"]]
     if len(matches) != 1 or matches[0]["sha256"] != report["frame_file_sha256"]:
         raise ValueError("Geometry report does not refer to the current frame")
