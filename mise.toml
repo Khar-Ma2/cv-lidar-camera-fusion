@@ -60,3 +60,38 @@ run = "uv run --frozen pytest -q tests/test_demo.py tests/test_geometry.py tests
 [tasks.report]
 description = "Зібрати PDF-звіт через Typst"
 run = ["mkdir -p outputs", "typst compile --ignore-system-fonts --font-path docs/fonts --root . docs/report.typ outputs/report.pdf"]
+
+[tasks.sequence]
+description = "Прогноз CNN для послідовних RGB/LiDAR-кадрів без навчання"
+usage = '''
+flag "--input <path>" default="data/demo-sequence" help="Підготовлена послідовність кадрів"
+flag "--checkpoint <path>" default="outputs/submission/weights/m0-best.pt" help="Ваги M0"
+flag "--output <path>" default="outputs/video-sequence" help="Порожній каталог прогнозів"
+flag "--device <device>" default="cuda" help="Пристрій обчислення" {
+  choices "cuda" "cpu"
+}
+'''
+run = 'uv run --frozen python -m fusion3d.sequence --input "$usage_input" --checkpoint "$usage_checkpoint" --output "$usage_output" --device "$usage_device"'
+
+[tasks.prepare-sequence]
+description = "Завантажити сусідні RGB/LiDAR-кадри для відео"
+usage = '''
+flag "--output <path>" default="data/demo-sequence"
+flag "--count <count>" default="60"
+flag "--config <path>" default="configs/kitti-large-source.toml"
+flag "--bundle <path>" default="outputs/submission"
+'''
+run = 'uv run --frozen python scripts/prepare_demo_sequence.py --output "$usage_output" --count "$usage_count" --config "$usage_config" --bundle "$usage_bundle"'
+
+[tasks.video]
+description = "Змонтувати прогноз, оберт хмари та метрики з готовим записом термінала"
+usage = '''
+flag "--input <path>" default="data/demo-sequence"
+flag "--predictions <path>" default="outputs/video-sequence"
+flag "--metrics <path>" default="docs/results-source.json"
+flag "--output <path>" default="outputs/video-final"
+flag "--part <part>" default="all" {
+  choices "all" "sequence" "orbit" "metrics" "join"
+}
+'''
+run = 'uv run --frozen python scripts/render_demo_video.py --input "$usage_input" --predictions "$usage_predictions" --metrics "$usage_metrics" --output "$usage_output" --part "$usage_part"'

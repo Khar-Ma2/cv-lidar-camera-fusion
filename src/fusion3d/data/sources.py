@@ -1,5 +1,6 @@
 """Archive acquisition used by data preparation, independently of training."""
 
+import io
 import json
 import shutil
 import urllib.request
@@ -58,3 +59,50 @@ class HttpArchive:
         finally:
             temporary.unlink(missing_ok=True)
         return archive
+
+
+class HttpRangeReader(io.RawIOBase):
+    def __init__(self, url):
+        self.url = url
+        with urllib.request.urlopen(
+            urllib.request.Request(url, method="HEAD"), timeout=30
+        ) as response:
+            self.size = int(response.headers["Content-Length"])
+            self.etag = response.headers["ETag"]
+        self.position = 0
+        self.transferred = 0
+
+    def seekable(self):
+        return True
+
+    def tell(self):
+        return self.position
+
+    def seek(self, offset, whence=0):
+        self.position = (0, self.position, self.size)[whence] + offset
+        if self.position < 0:
+            raise ValueError("Negative ZIP offset")
+        return self.position
+
+    def read(self, size=-1):
+        size = self.size - self.position if size < 0 else min(size, self.size - self.position)
+        if size <= 0:
+            return b""
+        if size > 64 * 1024 * 1024:
+            raise ValueError("ZIP member request exceeds 64 MiB")
+        end = self.position + size - 1
+        request = urllib.request.Request(
+            self.url,
+            headers={"Range": f"bytes={self.position}-{end}", "If-Match": self.etag},
+        )
+        with urllib.request.urlopen(request, timeout=60) as response:
+            if response.status != 206:
+                raise ValueError("Server did not honor the range request")
+            if response.headers.get("Content-Range") != f"bytes {self.position}-{end}/{self.size}":
+                raise ValueError("Unexpected HTTP range")
+            data = response.read(size + 1)
+        if len(data) != size:
+            raise ValueError("Incomplete HTTP range")
+        self.position += size
+        self.transferred += size
+        return data
