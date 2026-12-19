@@ -133,6 +133,13 @@ URL джерел винесено у `../code/configs/kitti-large-source.toml`.
 """
 
 
+def copy_artifact(source, destination):
+    destination = Path(destination)
+    if destination.exists():
+        destination.chmod(destination.stat().st_mode | 0o200)
+    return shutil.copyfile(source, destination)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bundle", type=Path, default=Path("outputs/submission"))
@@ -151,7 +158,10 @@ def main():
             shutil.copyfile(source, destination)
     results = bundle / "results"
     shutil.copytree(
-        "outputs/final-scene-review", results / "final-scene-review", dirs_exist_ok=True
+        "outputs/final-scene-review",
+        results / "final-scene-review",
+        dirs_exist_ok=True,
+        copy_function=copy_artifact,
     )
     audit = json.loads((bundle / "report/evidence/checkpoint-audit.json").read_text())
     test = json.loads((bundle / "report/evidence/test-checks.json").read_text())
@@ -159,8 +169,18 @@ def main():
         ("dev", audit["snapshot"], "evaluations/kitti-large-finetune-dev"),
         ("test", test["snapshot"], "evaluations/kitti-large-finetune-test"),
     ):
-        shutil.copytree(Path(snapshot) / remote, results / label, dirs_exist_ok=True)
-    shutil.copytree("data/kitti-final-scene-raw", bundle / "data/raw", dirs_exist_ok=True)
+        shutil.copytree(
+            Path(snapshot) / remote,
+            results / label,
+            dirs_exist_ok=True,
+            copy_function=copy_artifact,
+        )
+    shutil.copytree(
+        "data/kitti-final-scene-raw",
+        bundle / "data/raw",
+        dirs_exist_ok=True,
+        copy_function=copy_artifact,
+    )
     (bundle / "README.md").write_text(INSTRUCTIONS)
     (bundle / "data/LICENSE.md").write_text(KITTI_NOTICE)
     (bundle / "weights/NOTICE.md").write_text(
