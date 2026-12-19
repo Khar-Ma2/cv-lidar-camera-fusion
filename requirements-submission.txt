@@ -1,0 +1,4 @@
+# Only for rebuilding report sources and recording a new browser video.
+# Normal inference uses pyproject.toml and uv.lock.
+pypandoc_binary==1.17
+playwright==1.66.1
