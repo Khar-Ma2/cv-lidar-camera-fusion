@@ -24,19 +24,76 @@ M0 використовує RGB, M1 зануляє RGB при однаковом
 Математичні розрахунки відтворює `scripts/check_report_math.py` через SymPy,
 NumPy і прямі проходження PyTorch. Локальні `docs/` та `tests/` також виключені з Git.
 
-Після розпакування комплекту, з його каталогу:
+Запуск із кореня репозиторію:
 
 ```bash
-cd code
-uv sync --frozen
-uv run python scripts/run_submission_demo.py --bundle ..
+mise trust
+mise run sync
+mise run demo
 ```
 
-Команда обробляє три комплектні кадри обома моделями й записує PNG-карти,
-PLY-хмари та `summary.json` у `demo-output/latest/`. Інший каталог можна задати
-через `--output`. Результати відкриваються звичайним переглядачем зображень
-або PLY; браузерний сервер не потрібний. GPU, HF_TOKEN та Colab для запуску
-готових моделей не потрібні. Початкове встановлення залежностей потребує мережі.
+`sync` встановлює залежності з `uv.lock`; `demo` запускає готові M0/M1 без навчання.
+Задачі mise самі вибирають Python та uv. Передавати прапори програми слід після `--`:
+
+```bash
+mise run demo -- --bundle outputs/submission --output outputs/my-demo
+mise run demo-help
+```
+
+Після розпакування комплекту перейти до його каталогу `code/`, виконати `mise trust`,
+`mise run sync`, а потім `mise run demo -- --bundle ..`.
+Початкове встановлення залежностей потребує мережі; дані й ваги читаються локально.
+
+| Прапор програми | Типове значення | На що впливає |
+|---|---|---|
+| `--bundle PATH` | `outputs/submission` | Каталог з даними, manifest і вагами M0/M1; перед обробкою перевіряються SHA-256 |
+| `--output PATH` | `<bundle>/demo-output/latest` | Куди записати PNG-карти, NPY-глибини, PLY-хмари й `summary.json`; однойменні файли перезаписуються |
+| `-h`, `--help` | — | Показати довідку й завершити без обробки; також доступне `mise run demo-help` |
+
+Шляхи відлічуються від каталогу проєкту, де лежить `mise.toml`. Вихідний каталог
+не змінює числовий прогноз. Завжди обробляються три кадри з `data/demo.json`
+обома моделями; окремих прапорів вибору кадру, моделі чи гіперпараметрів у `demo` немає.
+За наявності CUDA використовується GPU, інакше CPU; на CPU задано два потоки.
+В inference не виконуються backward, кроки оптимізатора або донавчання.
+
+`panel.png` містить RGB, sparse-вхід, прогноз, еталон і похибку;
+`views.png` — геометричні види, `cloud.ply` — точки. Файли відкриваються звичайними
+переглядачами зображень та PLY. Програму можна зупинити через Ctrl+C;
+для повного комплекту виходів після зупинки потрібно повторити запуск.
+
+Інші команди також доступні через mise:
+
+```bash
+mise tasks ls
+mise run report-math
+mise run cli -- --help
+mise run cli -- infer --help
+mise run cli -- viz --help
+```
+
+`report-math` відтворює формули фінального звіту без навчання.
+`cli` передає аргументи основній програмі `fusion3d`; довідка після назви підкоманди
+пояснює лише її прапори. Навчальні підкоманди дозволені лише на віддаленому GPU.
+`--` відокремлює прапори програми від прапорів самого mise, наприклад
+`mise run --dry-run demo -- --output outputs/my-demo` лише показує команду запуску.
+
+
+Прапори окремого `mise run cli -- infer`:
+
+| Прапор | Типове значення | Вплив |
+|---|---|---|
+| `--ckpt PATH` | Обов'язковий | Checkpoint моделі; визначає ваги й M0/M1 |
+| `--manifest PATH` | Шлях із checkpoint | Дані та K; SHA-256 має збігатися з навчальним manifest |
+| `--split fit/dev/test` | `test` | Піднабір, у якому шукається кадр |
+| `--frame INDEX_OR_ID` | `0` | Індекс із нуля всередині split або повний ID |
+| `--output PATH` | Обов'язковий | Каталог PNG/NPY/PLY та scene.json |
+| `--calibration-review PATH` | Не задано | Зовнішній запис уже прийнятої перевірки калібрування |
+
+Звичайний `infer` перевіряє всі файли manifest та вимагає підтвердженого калібрування.
+Це режим для повного підготовленого набору. Для трьох комплектних кадрів слід
+використовувати `demo`, де 3D позначено як попередній перегляд.
+`viz --run PATH` повторно будує види з `cloud.ply`; додатковий `--interactive`
+відкриває стандартний Open3D-переглядач за встановленого `mise run sync-viewer`.
 
 Подальші розділи описують також попередні експерименти; їхні моделі та протоколи
 слід відрізняти від фінальної пари `kitti-large-finetune`.
@@ -63,18 +120,18 @@ mise run math
 Для офіційної компактної підмножини KITTI з реальними вимірами LiDAR:
 
 ```bash
-uv run --no-sync fusion3d data prepare-kitti-selection --config configs/kitti-selection-source.toml
-uv run --no-sync fusion3d preflight --config configs/kitti-development.toml --data-only
+mise run cli -- data prepare-kitti-selection --config configs/kitti-selection-source.toml
+mise run cli -- preflight --config configs/kitti-development.toml --data-only
 ```
 
 URL завантаження задається в конфігурації джерела, окремо від навчальної конфігурації.
 Для роботи з раніше підготовленим D1:
 
 ```bash
-uv run --no-sync fusion3d data download
-uv run --no-sync fusion3d data prepare
-uv run --no-sync fusion3d data inspect
-uv run --no-sync fusion3d preflight --config configs/development.toml --data-only
+mise run cli -- data download
+mise run cli -- data prepare
+mise run cli -- data inspect
+mise run cli -- preflight --config configs/development.toml --data-only
 ```
 
 Дані, ваги й результати не комітяться. Маніфест містить стабільні ідентифікатори кадрів,
@@ -96,7 +153,7 @@ RGB-only не отримує ані розріджену глибину, ані 
 їхні модулі guided convolution, confidence fusion та propagation не реалізовані.
 
 ```bash
-uv run python scripts/inspect_multiscale.py  # лише CPU forward, без градієнтів
+mise run python -- scripts/inspect_multiscale.py  # лише CPU forward, без градієнтів
 # На віддаленому GPU:
 python scripts/train_multiscale.py --config configs/kitti-multiscale.toml
 ```
@@ -110,7 +167,7 @@ Test у цьому циклі не оцінюється, а висновок н�
 Діагностика завершеного прогону:
 
 ```bash
-uv run python scripts/analyze_multiscale.py
+mise run python -- scripts/analyze_multiscale.py
 # На середовищі з підготовленим KITTI та відновленими чекпоінтами:
 python scripts/diagnose_rgb.py --config configs/kitti-multiscale.toml --output outputs/kitti-multiscale-diagnostics --publish
 python scripts/diagnose_context.py

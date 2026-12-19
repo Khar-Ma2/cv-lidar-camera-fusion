@@ -27,13 +27,15 @@ INSTRUCTIONS = r"""# Комплект залікового проєкту
 ## Запуск програми
 
 Перевірене середовище: Linux x86_64, Python 3.13, CPU PyTorch; GPU не потрібна.
-Встановити uv: https://docs.astral.sh/uv/getting-started/installation/.
+Встановити mise: https://mise.jdx.dev/getting-started.html.
+Mise вибирає Python та uv із конфігурації проєкту.
 У терміналі перейти до розпакованого комплекту:
 
 ```bash
 cd code
-uv sync --frozen
-uv run python scripts/run_submission_demo.py --bundle ..
+mise trust
+mise run sync
+mise run demo -- --bundle ..
 ```
 
 Команда обробляє три кадри обома моделями, друкує перебіг і записує результати
@@ -44,10 +46,34 @@ uv run python scripts/run_submission_demo.py --bundle ..
 працює з локальними даними й вагами, без авторизації, Colab та GPU.
 Навчання не запускається. Демонстрація має статус попереднього 3D-перегляду.
 
+Прапори програми передаються після `--`:
+
+| Прапор | Типове значення | Вплив |
+|---|---|---|
+| `--bundle PATH` | `outputs/submission` | Дані й ваги з перевіркою SHA-256 |
+| `--output PATH` | `<bundle>/demo-output/latest` | Куди записати PNG/NPY/PLY/JSON |
+| `-h`, `--help` | — | Довідка без inference; також `mise run demo-help` |
+
+З кореня репозиторію достатньо `mise run demo`. У розпакованому комплекті,
+з каталогу `code/`, потрібно задати `--bundle ..`.
+Шляхи відлічуються від каталогу `mise.toml`. Вихідний каталог не впливає на прогноз.
+Три кадри та пара моделей зафіксовані; CUDA обирається автоматично, інакше CPU
+з двома потоками. Припинити запуск можна Ctrl+C; потім повторити для повного експорту.
+
+```bash
+mise run demo -- --bundle .. --output ../demo-output/my-run
+mise run demo-help
+mise run --dry-run demo -- --bundle ..
+mise run cli -- --help
+mise run cli -- infer --help
+```
+
+`--dry-run` перед назвою задачі — прапор mise: лише показує команду.
+`cli` керує підготовкою даних, оцінюванням, infer та viz; навчання лише на GPU-VPS.
 Для перевірки математичних виведень, з каталогу `code/`:
 
 ```bash
-uv run python scripts/check_report_math.py
+mise run report-math
 ```
 
 Остання команда перевіряє формули без навчання й записує
@@ -74,6 +100,24 @@ typst compile --ignore-system-fonts --font-path report/fonts --root . \
 вихідних зображень є у `recording/recording.json` і `recording/inference.log`.
 Для нового запису можна використати звичайний засіб запису екрана; додаткова
 бібліотека для відео не потрібна для роботи програми.
+
+
+Прапори окремого `mise run cli -- infer`:
+
+| Прапор | Типове значення | Вплив |
+|---|---|---|
+| `--ckpt PATH` | Обов'язковий | Checkpoint моделі; визначає ваги й M0/M1 |
+| `--manifest PATH` | Шлях із checkpoint | Дані та K; SHA-256 має збігатися з навчальним manifest |
+| `--split fit/dev/test` | `test` | Піднабір, у якому шукається кадр |
+| `--frame INDEX_OR_ID` | `0` | Індекс із нуля всередині split або повний ID |
+| `--output PATH` | Обов'язковий | Каталог PNG/NPY/PLY та scene.json |
+| `--calibration-review PATH` | Не задано | Зовнішній запис уже прийнятої перевірки калібрування |
+
+Звичайний `infer` перевіряє всі файли manifest та вимагає підтвердженого калібрування.
+Це режим для повного підготовленого набору. Для трьох комплектних кадрів слід
+використовувати `demo`, де 3D позначено як попередній перегляд.
+`viz --run PATH` повторно будує види з `cloud.ply`; додатковий `--interactive`
+відкриває стандартний Open3D-переглядач за встановленого `mise run sync-viewer`.
 
 ## Межі демонстрації та висновку
 

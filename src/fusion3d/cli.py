@@ -61,16 +61,31 @@ def parser():
     target.add_argument("--frame", default="0")
     target.add_argument("--output", required=True)
     target.add_argument("--calibration-review")
-    inference = commands.add_parser("infer")
-    inference.add_argument("--ckpt", required=True)
-    inference.add_argument("--manifest")
-    inference.add_argument("--split", choices=["fit", "dev", "test"], default="test")
-    inference.add_argument("--frame", default="0")
-    inference.add_argument("--output", required=True)
-    inference.add_argument("--calibration-review")
-    visual = commands.add_parser("viz")
-    visual.add_argument("--run", required=True)
-    visual.add_argument("--interactive", action="store_true")
+    inference = commands.add_parser("infer", help="Прогноз і 3D-експорт одного кадру")
+    inference.add_argument("--ckpt", required=True, help="Checkpoint моделі (.pt)")
+    inference.add_argument(
+        "--manifest", help="Manifest даних; типово шлях із checkpoint, SHA-256 має збігатися"
+    )
+    inference.add_argument(
+        "--split",
+        choices=["fit", "dev", "test"],
+        default="test",
+        help="Піднабір кадрів (типово: test)",
+    )
+    inference.add_argument(
+        "--frame", default="0", help="Індекс із нуля у split або повний ID кадру (типово: 0)"
+    )
+    inference.add_argument("--output", required=True, help="Каталог PNG/NPY/PLY і scene.json")
+    inference.add_argument(
+        "--calibration-review", help="Зовнішній запис прийнятої перевірки калібрування"
+    )
+    visual = commands.add_parser("viz", help="Побудувати види збереженої PLY-хмари")
+    visual.add_argument("--run", required=True, help="Каталог результатів із cloud.ply")
+    visual.add_argument(
+        "--interactive",
+        action="store_true",
+        help="Додатково відкрити Open3D-вікно; потрібні sync-viewer і графічне середовище",
+    )
     check = commands.add_parser("preflight")
     check.add_argument("--config", default="configs/default.toml")
     check.add_argument("--data-only", action="store_true")

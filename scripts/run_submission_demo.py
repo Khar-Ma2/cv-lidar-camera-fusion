@@ -18,10 +18,21 @@ from fusion3d.viz.render import save_depth
 
 @torch.inference_mode()
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--bundle", type=Path, required=True)
+    parser = argparse.ArgumentParser(
+        description="Доповнити глибину трьох кадрів готовими M0/M1 та зберегти PNG/NPY/PLY. "
+        "Навчання не запускається."
+    )
     parser.add_argument(
-        "--output", type=Path, help="Result directory; defaults to BUNDLE/demo-output/latest"
+        "--bundle",
+        type=Path,
+        default=Path("outputs/submission"),
+        help="Каталог комплекту з data/demo.json і weights/ (типово: outputs/submission)",
+    )
+    parser.add_argument(
+        "--output",
+        type=Path,
+        help="Каталог результатів (типово: BUNDLE/demo-output/latest); "
+        "однойменні файли перезаписуються",
     )
     args = parser.parse_args()
     started = time.perf_counter()

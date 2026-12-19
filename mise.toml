@@ -4,7 +4,7 @@ uv = "latest"
 
 [tasks.sync]
 description = "Встановити залежності (torch лише CPU)"
-run = "uv sync"
+run = "uv sync --frozen"
 
 [tasks.sync-viewer]
 description = "Те саме + Open3D для інтерактивного перегляду хмари точок"
@@ -45,3 +45,23 @@ run = "uv run fusion3d preflight --config configs/development.toml --data-only -
 [tasks.bundle]
 description = "Переносний комплект коду й prepared-даних для VPS"
 run = "uv run fusion3d bundle --config configs/development.toml --output outputs/fusion3d-vps.tar.gz"
+
+[tasks.demo]
+description = "Запустити готові M0/M1 на демонстраційних даних (без навчання)"
+run = "uv run --frozen python scripts/run_submission_demo.py"
+
+[tasks.demo-help]
+description = "Показати прапори запуску готових моделей"
+run = "uv run --frozen python scripts/run_submission_demo.py --help"
+
+[tasks.cli]
+description = "Команди fusion3d: дані, перевірки, infer, eval, viz; train лише на віддаленому GPU"
+run = "uv run --frozen fusion3d"
+
+[tasks.report-math]
+description = "Перевірити формули фінального звіту через SymPy та CPU forward без навчання"
+run = "uv run --frozen python scripts/check_report_math.py"
+
+[tasks.python]
+description = "Запустити службовий Python-скрипт у середовищі проєкту"
+run = "uv run --frozen python"
