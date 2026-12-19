@@ -1,5 +1,6 @@
 """Headless figures with fixed depth scales and explicit camera axes."""
 
+import time
 from pathlib import Path
 
 import matplotlib
@@ -86,7 +87,9 @@ def save_views(path, points, colors, *, max_points=30000):
     plt.close(fig)
 
 
-def export_scene(output, image, sparse, depth, target, K):
+def export_scene(
+    output, image, sparse, depth, target, K, *, exports=None, max_points=30000, timings=None
+):
     output = Path(output)
     camera_matrix(K)
     if (
@@ -97,31 +100,52 @@ def export_scene(output, image, sparse, depth, target, K):
         raise ValueError("Scene arrays must have matching pixel dimensions")
     if not np.isfinite(depth).all():
         raise ValueError("Prediction contains non-finite values")
+    selected = {"depth", "images", "cloud", "views"} if exports is None else set(exports)
+    if not selected or not selected <= {"depth", "images", "cloud", "views"}:
+        raise ValueError("Unknown export selection")
+    if max_points < 1:
+        raise ValueError("max_points must be positive")
     mask = (depth >= 0.5) & (depth <= 80)
     if not mask.any():
         raise ValueError("No predicted points in the 0.5–80 m export range")
-    points = backproject(depth, K, mask)
-    colors = np.asarray(image, dtype=np.uint8)[mask]
     output.mkdir(parents=True, exist_ok=True)
-    np.save(output / "depth_pred.npy", np.asarray(depth, dtype=np.float32), allow_pickle=False)
-    write_ply(output / "cloud.ply", points, colors)
-    restored, restored_colors = read_ply(output / "cloud.ply")
-    if not np.array_equal(points, restored) or not np.array_equal(colors, restored_colors):
-        raise ValueError("PLY round trip failed")
-    save_depth(output / "depth_pred.png", depth)
-    save_depth(output / "depth_gt.png", target)
-    error = np.where(target > 0, np.abs(depth - target), 0)
-    save_depth(
-        output / "error.png",
-        error,
-        vmax=20,
-        title="Absolute error on target pixels (m)",
-        mask=target > 0,
-    )
-    save_overlay(output / "overlay.png", image, sparse)
-    save_panel(output / "panel.png", image, sparse, depth, target)
-    save_views(output / "views.png", points, colors)
-    return len(points)
+    timing = timings if timings is not None else {}
+    if "depth" in selected:
+        started = time.perf_counter()
+        np.save(output / "depth_pred.npy", np.asarray(depth, dtype=np.float32), allow_pickle=False)
+        timing["depth"] = time.perf_counter() - started
+    if selected & {"cloud", "views"}:
+        started = time.perf_counter()
+        points = backproject(depth, K, mask)
+        colors = np.asarray(image, dtype=np.uint8)[mask]
+        timing["backprojection"] = time.perf_counter() - started
+    if "cloud" in selected:
+        started = time.perf_counter()
+        write_ply(output / "cloud.ply", points, colors)
+        restored, restored_colors = read_ply(output / "cloud.ply")
+        if not np.array_equal(points, restored) or not np.array_equal(colors, restored_colors):
+            raise ValueError("PLY round trip failed")
+        timing["cloud_write_and_verify"] = time.perf_counter() - started
+    if "images" in selected:
+        started = time.perf_counter()
+        save_depth(output / "depth_pred.png", depth)
+        save_depth(output / "depth_gt.png", target)
+        error = np.where(target > 0, np.abs(depth - target), 0)
+        save_depth(
+            output / "error.png",
+            error,
+            vmax=20,
+            title="Absolute error on target pixels (m)",
+            mask=target > 0,
+        )
+        save_overlay(output / "overlay.png", image, sparse)
+        save_panel(output / "panel.png", image, sparse, depth, target)
+        timing["images"] = time.perf_counter() - started
+    if "views" in selected:
+        started = time.perf_counter()
+        save_views(output / "views.png", points, colors, max_points=max_points)
+        timing["views"] = time.perf_counter() - started
+    return int(mask.sum())
 
 
 def view_scene(run, interactive=False):

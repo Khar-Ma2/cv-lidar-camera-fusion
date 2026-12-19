@@ -8,11 +8,9 @@ authors = [
 ]
 requires-python = ">=3.13"
 dependencies = [
-    "torch>=2.8",  # лише CPU-збірка, див. [tool.uv.sources] (на диску мало місця, драйвера NVIDIA немає)
+    "torch==2.14.1",  # CUDA 13.0; працює також на CPU
     "numpy>=2",
     "scipy>=1.14",
-    "opencv-python-headless>=4.10,<5",
-    "pyarrow>=17",
     "huggingface-hub>=0.26",
     "matplotlib>=3.9",
     "tqdm>=4.66",
@@ -21,7 +19,7 @@ dependencies = [
 ]
 
 [project.scripts]
-fusion3d = "fusion3d.cli:main"
+fusion3d = "fusion3d.demo:main"
 
 [project.optional-dependencies]
 viewer = ["open3d>=0.19"]  # інтерактивний перегляд хмари точок; не потрібен для навчання й тестів
@@ -40,11 +38,11 @@ build-backend = "uv_build"
 environments = ["sys_platform == 'linux'"]
 
 [tool.uv.sources]
-torch = { index = "pytorch-cpu" }
+torch = { index = "pytorch-cu130" }
 
 [[tool.uv.index]]
-name = "pytorch-cpu"
-url = "https://download.pytorch.org/whl/cpu"
+name = "pytorch-cu130"
+url = "https://download.pytorch.org/whl/cu130"
 explicit = true
 
 [tool.ruff]

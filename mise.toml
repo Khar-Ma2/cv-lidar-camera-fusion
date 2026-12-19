@@ -3,65 +3,60 @@ python = "3.13"
 uv = "latest"
 
 [tasks.sync]
-description = "Встановити залежності (torch лише CPU)"
+description = "Встановити зафіксовані залежності з підтримкою CUDA і CPU"
 run = "uv sync --frozen"
 
-[tasks.sync-viewer]
-description = "Те саме + Open3D для інтерактивного перегляду хмари точок"
-run = "uv sync --extra viewer"
-
-[tasks.test]
-description = "Тести (синтетичні дані, без датасету і дисплея)"
-depends = ["sync"]
-run = "uv run pytest -q -m 'not gpu'"
-
-[tasks.lint]
-description = "Перевірка стилю (ruff)"
-depends = ["sync"]
-run = ["uv run ruff check .", "uv run ruff format --check ."]
-
-[tasks.fmt]
-description = "Автоформатування (ruff)"
-depends = ["sync"]
-run = ["uv run ruff check --fix .", "uv run ruff format ."]
-
-[tasks.check]
-description = "lint + test"
-depends = ["lint", "test"]
-
-[tasks.math]
-description = "Символьні перевірки та розрахунок архітектури без навчання"
-run = "uv run python scripts/check_math.py --output docs/math_checks.json"
-
-[tasks.data]
-description = "Перевірити підготовлені дані"
-run = "uv run fusion3d data inspect"
-
-
-[tasks.preflight]
-description = "Перевірка даних і прямого проходження без навчання"
-run = "uv run fusion3d preflight --config configs/development.toml --data-only --check-model"
-
-[tasks.bundle]
-description = "Переносний комплект коду й prepared-даних для VPS"
-run = "uv run fusion3d bundle --config configs/development.toml --output outputs/fusion3d-vps.tar.gz"
-
 [tasks.demo]
-description = "Запустити готові M0/M1 на демонстраційних даних (без навчання)"
-run = "uv run --frozen python scripts/run_submission_demo.py"
+description = "Доповнення глибини готовими моделями: вибір кадрів, пристрою й експорту"
+usage = '''
+flag "--bundle <path>" default="outputs/submission" help="Комплект даних і ваг"
+flag "--output <path>" help="Каталог результатів; типово новий BUNDLE/demo-output/run-TIMESTAMP"
+flag "--model <model>" default="m0" help="Модель для прогнозу" {
+  choices "m0" "m1" "both"
+}
+flag "--frames <ids>" default="all" help="all або номери/повні ID через кому: 5,225"
+flag "--device <device>" default="auto" help="Пристрій обчислень" {
+  choices "auto" "cpu" "cuda"
+}
+flag "--threads <count>" default="4" help="Число CPU-потоків PyTorch"
+flag "--exports <formats>" default="depth,images" help="depth,images,cloud,views через кому або all"
+flag "--warmup <count>" default="0" help="Прогрівні forward на першому кадрі кожної моделі"
+flag "--repeat <count>" default="1" help="Вимірювані forward на кадр без навчання"
+flag "--show" help="Відкрити PNG у стандартному переглядачі"
+'''
+run = '''
+set -- --bundle "${usage_bundle:?}" --model "${usage_model:?}" --frames "${usage_frames:?}" \
+  --device "${usage_device:?}" --threads "${usage_threads:?}" --exports "${usage_exports:?}" \
+  --warmup "${usage_warmup:?}" --repeat "${usage_repeat:?}"
+[ -z "${usage_output:-}" ] || set -- "$@" --output "$usage_output"
+[ "${usage_show:-false}" != true ] || set -- "$@" --show
+exec uv run --frozen python -m fusion3d "$@"
+'''
 
 [tasks.demo-help]
-description = "Показати прапори запуску готових моделей"
-run = "uv run --frozen python scripts/run_submission_demo.py --help"
+description = "Прапори запуску моделі"
+run = "mise run demo --help"
 
-[tasks.cli]
-description = "Команди fusion3d: дані, перевірки, infer, eval, viz; train лише на віддаленому GPU"
-run = "uv run --frozen fusion3d"
+[tasks.prepare]
+description = "Підготувати KITTI з конфігурації джерел"
+run = "uv run --frozen python -m fusion3d.prepare"
 
-[tasks.report-math]
-description = "Перевірити формули фінального звіту через SymPy та CPU forward без навчання"
-run = "uv run --frozen python scripts/check_report_math.py"
+[tasks.train]
+description = "Навчання тільки на віддаленому GPU; не запускати на лептопі"
+run = "uv run --frozen python -m fusion3d.train"
 
-[tasks.python]
-description = "Запустити службовий Python-скрипт у середовищі проєкту"
-run = "uv run --frozen python"
+[tasks.evaluate]
+description = "Порівняти B1/B2/M0/M1 на повному dev/test"
+run = "uv run --frozen python -m fusion3d.evaluate"
+
+[tasks.math]
+description = "Перевірити формули через SymPy, NumPy і CPU forward без навчання"
+run = "uv run --frozen python scripts/check_math.py"
+
+[tasks.test]
+description = "Перевірки даних, геометрії й експорту без навчання"
+run = "uv run --frozen pytest -q tests/test_demo.py tests/test_geometry.py tests/test_model_metrics.py -m 'not gpu'"
+
+[tasks.report]
+description = "Зібрати PDF-звіт через Typst"
+run = ["mkdir -p outputs", "typst compile --ignore-system-fonts --font-path docs/fonts --root . docs/report.typ outputs/report.pdf"]

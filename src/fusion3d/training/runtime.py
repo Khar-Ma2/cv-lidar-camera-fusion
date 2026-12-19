@@ -116,7 +116,6 @@ def environment():
                 "numpy",
                 "scipy",
                 "pillow",
-                "pyarrow",
                 "huggingface-hub",
                 "matplotlib",
                 "sympy",
