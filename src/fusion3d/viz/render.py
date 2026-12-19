@@ -61,34 +61,81 @@ def save_panel(path, image, sparse, prediction, target, *, prediction_title="Pre
     plt.close(fig)
 
 
-def save_views(path, points, colors, *, max_points=30000):
+def cloud_image(points, colors, K, image_shape, *, far=80, camera_offset=(0.8, -0.2, 0)):
+    """Render actual points from a translated camera, with nearest-point visibility.
+
+    Empty pixels remain white. No interpolation, surface filling or RGB background.
+    The same virtual camera is used for both measured and predicted clouds.
+    """
+    height, width = image_shape
+    canvas = np.full((height * width, 3), 255, dtype=np.uint8)
+    points = np.asarray(points, dtype=np.float64)
+    colors = np.asarray(colors, dtype=np.uint8)
+    valid = np.isfinite(points).all(axis=1) & (points[:, 2] >= 0.5) & (points[:, 2] <= far)
+    shifted = points[valid] - np.asarray(camera_offset)
+    colors = colors[valid]
+    visible = shifted[:, 2] > 0
+    shifted, colors = shifted[visible], colors[visible]
+    projected = shifted @ camera_matrix(K).T
+    pixels = np.rint(projected[:, :2] / projected[:, 2:3]).astype(np.int64)
+    inside = ((pixels >= 0) & (pixels < (width, height))).all(axis=1)
+    pixels, colors, distance = pixels[inside], colors[inside], shifted[inside, 2]
+    indices = pixels[:, 1] * width + pixels[:, 0]
+    # The first occurrence of each pixel in depth order is its visible point.
+    order = np.argsort(distance, kind="stable")
+    indices, colors = indices[order], colors[order]
+    unique, first = np.unique(indices, return_index=True)
+    canvas[unique] = colors[first]
+    return canvas.reshape(height, width, 3)
+
+
+def save_cloud_comparison(path, image, sparse_points, sparse_colors, points, colors, K, *, far=80):
+    fig, axes = plt.subplots(3, 1, figsize=(13, 10), layout="constrained")
+    axes[0].imshow(image)
+    axes[0].set_title("Original RGB (camera position)")
+    for axis, cloud, rgb, title in (
+        (axes[1], sparse_points, sparse_colors, "Measured LiDAR"),
+        (axes[2], points, colors, "CNN prediction"),
+    ):
+        axis.imshow(cloud_image(cloud, rgb, K, image.shape[:2], far=far))
+        axis.set_title(f"{title}: virtual camera 0.8 m right, 0.2 m up; Z <= {far} m")
+    for axis in axes:
+        axis.set_axis_off()
+    fig.suptitle("Colored 3D points; white = no visible point; no surface interpolation")
+    fig.savefig(path, dpi=130)
+    plt.close(fig)
+
+
+def save_views(path, points, colors, *, max_points=100000):
     if not len(points):
         raise ValueError("No points to render")
-    stride = max(1, int(np.ceil(len(points) / max_points)))
-    points, colors = points[::stride], colors[::stride].astype(float) / 255
+    # Random deterministic selection avoids stripes from row-major image storage.
+    if len(points) > max_points:
+        selected = np.random.default_rng(0).choice(len(points), max_points, replace=False)
+        points, colors = points[selected], colors[selected]
+    colors = colors.astype(float) / 255
     x, y, z = points.T
-    fig = plt.figure(figsize=(14, 4), layout="constrained")
-    bev = fig.add_subplot(131)
-    bev.scatter(x, z, c=colors, s=0.5, rasterized=True)
-    bev.set(xlabel="X right (m)", ylabel="Z forward (m)", title="Bird's-eye view")
+    fig = plt.figure(figsize=(14, 6), layout="constrained")
+    bev = fig.add_subplot(121)
+    bev.scatter(x, z, c=colors, s=1, rasterized=True)
+    bev.set(xlabel="X right (m)", ylabel="Z forward (m)", title="Full cloud: bird's-eye view")
     bev.set_aspect("equal", adjustable="datalim")
-    side = fig.add_subplot(132)
-    side.scatter(z, y, c=colors, s=0.5, rasterized=True)
-    side.set(xlabel="Z forward (m)", ylabel="Y down (m)", title="Side view")
-    side.invert_yaxis()
-    side.set_aspect("equal", adjustable="datalim")
-    perspective = fig.add_subplot(133, projection="3d")
-    perspective.scatter(x, z, -y, c=colors, s=0.5, rasterized=True)
+    perspective = fig.add_subplot(122, projection="3d")
+    perspective.scatter(x, z, -y, c=colors, s=1, depthshade=False, rasterized=True)
+    low = np.min(points * (1, 1, -1), axis=0)
+    high = np.max(points * (1, 1, -1), axis=0)
+    perspective.set_box_aspect(np.maximum((high - low)[[0, 2, 1]], 0.01))
     perspective.set(
-        xlabel="X right (m)", ylabel="Z forward (m)", zlabel="-Y up (m)", title="Camera-frame cloud"
+        xlabel="X right (m)", ylabel="Z forward (m)", zlabel="-Y up (m)",
+        title="Full cloud: equal metric scale",
     )
-    perspective.view_init(elev=15, azim=-80)
-    fig.savefig(path, dpi=120)
+    perspective.view_init(elev=8, azim=-95)
+    fig.savefig(path, dpi=140)
     plt.close(fig)
 
 
 def export_scene(
-    output, image, sparse, depth, target, K, *, exports=None, max_points=30000, timings=None
+    output, image, sparse, depth, target, K, *, exports=None, max_points=100000, timings=None
 ):
     output = Path(output)
     camera_matrix(K)
@@ -144,6 +191,13 @@ def export_scene(
     if "views" in selected:
         started = time.perf_counter()
         save_views(output / "views.png", points, colors, max_points=max_points)
+        sparse_mask = np.isfinite(sparse) & (sparse >= 0.5) & (sparse <= 80)
+        sparse_points = backproject(sparse, K, sparse_mask)
+        sparse_colors = np.asarray(image, dtype=np.uint8)[sparse_mask]
+        for name, far in (("cloud-comparison.png", 80), ("cloud-near.png", 30)):
+            save_cloud_comparison(
+                output / name, image, sparse_points, sparse_colors, points, colors, K, far=far
+            )
         timing["views"] = time.perf_counter() - started
     return int(mask.sum())
 

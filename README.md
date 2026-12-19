@@ -41,13 +41,16 @@ mise run demo --model m0 --frames 5 --device auto --exports depth,images --show
 | `--help` | — | Довідка задачі без inference |
 
 `depth` зберігає NPY у метрах; `images` — вхід, прогноз, еталон та похибку у PNG;
-`cloud` — повний PLY; `views` — рисунок хмари. Рисунок показує не більше 10000
+`cloud` — повний PLY; `views` — повна хмара з однаковим масштабом осей,
+порівняння реального LiDAR і прогнозу з однакової віртуальної камери
+(`cloud-comparison.png`) та окремий ближній план до 30 м (`cloud-near.png`).
+Білі пікселі означають відсутність видимої точки; поверхні не домальовуються. Рисунок показує не більше 100000
 точок, PLY містить усі валідні точки. `--show` потребує `images` або `views`
 та графічного середовища з `xdg-open`. Явно заданий `--output` має бути порожнім,
 щоб не змішувати новий запуск зі старими файлами. Ctrl+C зупиняє програму.
 
 ```bash
-mise run demo --model both --frames 5,225 --exports all
+mise run demo --model both --frames 5,225 --exports all --show
 mise run demo --model m0 --frames 5 --device cuda --exports depth --warmup 1 --repeat 5
 mise run demo --help
 ```

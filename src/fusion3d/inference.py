@@ -9,7 +9,7 @@ from fusion3d.viz.render import export_scene
 
 
 def write_scene(
-    output, sample, depth, record, metadata, *, exports=None, max_points=30000, timings=None
+    output, sample, depth, record, metadata, *, exports=None, max_points=100000, timings=None
 ):
     image = np.rint(sample["image"].numpy().transpose(1, 2, 0) * 255).astype(np.uint8)
     count = export_scene(

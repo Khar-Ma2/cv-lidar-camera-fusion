@@ -226,7 +226,7 @@ def run(args):
                     "exports": sorted(exports),
                 },
                 exports=exports,
-                max_points=10000,
+                max_points=100000,
                 timings=stages,
             )
             frame_variants[variant].update(
@@ -304,7 +304,7 @@ def run(args):
     print(f"Результати: {output}", flush=True)
     if args.show:
         first = output / frames[0]["variants"][variants[0]]["directory"]
-        picture = first / ("panel.png" if "images" in exports else "views.png")
+        picture = first / ("cloud-comparison.png" if "views" in exports else "panel.png")
         subprocess.Popen(
             ["xdg-open", str(picture)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
         )
